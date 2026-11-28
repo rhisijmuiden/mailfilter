@@ -337,8 +337,8 @@ TEXT = {
     },
 }
 
-# House style (rhis-huisstijl): nacht, koraal, wolk.
-NACHT, KORAAL, WOLK, MUTED, LINE = "#14213D", "#FF6B57", "#F6F7FB", "#4F5B73", "#DCE1EB"
+# Neutral mail colours; header and buttons follow the branding (see branding.py).
+NACHT, KORAAL, WOLK, MUTED, LINE = "#0F172A", "#F97316", "#F8FAFC", "#475569", "#E2E8F0"
 GOOD, BAD = "#1F8A5B", "#B8392A"
 
 
