@@ -16,7 +16,7 @@
 ### Logins
 - Admin logins can be a plain user name (default `admin`) with a separate e-mail address for password resets (My account).
 - *Forgot your password?* on the login page mails a reset link (one hour, once; every session is logged out).
-- New shell command `mailfilter`: `reset-password [login]`, `reset-2fa`, `users`, `status`, `setup-url`, `update`.
+- New shell command `mailfilter`: `reset-password [login]`, `reset-2fa`, `users`, `status`, `setup-url`, `update [--channel test|production] [--check]`.
 
 ### System status and SNMP
 - New page Overview › System status: CPU, load, memory, swap, disk space, disk I/O, network, mail queue, database size and services, live and as graphs (1 hour to 30 days), measured every minute by `mailfilter-sysstats.timer`.
