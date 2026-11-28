@@ -172,9 +172,10 @@ render "$TPL/mailfilter.cmd" /usr/local/sbin/mailfilter 0755
 check "mailfilter admin command" bash -n /usr/local/sbin/mailfilter
 install -m 0440 "$TPL/sudoers-mailfilterctl" /tmp/sudoers-mailfilterctl
 check "sudoers rule" visudo -cf /tmp/sudoers-mailfilterctl
-install -m 0644 "$TPL"/systemd/mailfilter-backup.* /etc/systemd/system/
+install -m 0644 "$TPL"/systemd/mailfilter-backup.* "$TPL"/systemd/mailfilter-tasks.* /etc/systemd/system/
 printf '#!/bin/sh\n' >/usr/local/sbin/mailfilterctl; chmod 0755 /usr/local/sbin/mailfilterctl
-check "systemd units" systemd-analyze verify /etc/systemd/system/mailfilter-backup.service /etc/systemd/system/mailfilter-backup.timer
+check "systemd units" systemd-analyze verify /etc/systemd/system/mailfilter-backup.service /etc/systemd/system/mailfilter-backup.timer \
+  /etc/systemd/system/mailfilter-tasks.service /etc/systemd/system/mailfilter-tasks.timer
 git config --global user.name ci; git config --global user.email ci@example.org
 git config --global --add safe.directory '*'
 check "mailfilterctl tests (Debian 13 Python)" python3 -m pytest -q -p no:cacheprovider "$SRC/ops/tests"

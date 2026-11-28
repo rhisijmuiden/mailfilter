@@ -8,7 +8,7 @@ export type JobStep = {
 };
 export type Job = {
   id: string;
-  kind: "update" | "backup" | "restore" | "remote_sync" | "web" | "setup" | "setup_install" | "setup_finish";
+  kind: "update" | "backup" | "restore" | "remote_sync" | "web" | "setup" | "setup_install" | "setup_finish" | "task";
   state: "queued" | "running" | "done" | "failed";
   created: string;
   started: string | null;

@@ -1,7 +1,7 @@
 // The left menu. Each feature adds its entries here; `group` decides the section.
 import type { LucideIcon } from "lucide-react";
 import type { ModuleKey } from "./lib/modules";
-import { Archive, Braces, Building2, Flag, FileChartColumn, FlaskConical, AtSign, BellRing, Boxes, Cloud, DatabaseBackup, FileInput, Gauge, Globe, KeyRound, LayoutDashboard, ListChecks, Logs, MailCheck, MousePointerClick, Network, Palette, Puzzle, Receipt, Router as RouterIcon, ScrollText, Search, Send, ShieldAlert, ShieldCheck, SlidersHorizontal, Users } from "lucide-react";
+import { Archive, Braces, Building2, CalendarClock, Flag, FileChartColumn, FlaskConical, AtSign, BellRing, Boxes, Cloud, DatabaseBackup, FileInput, Gauge, Globe, KeyRound, LayoutDashboard, ListChecks, Logs, MailCheck, MousePointerClick, Network, Palette, Puzzle, Receipt, Router as RouterIcon, ScrollText, Search, Send, ShieldAlert, ShieldCheck, SlidersHorizontal, Users } from "lucide-react";
 
 export type NavGroup = "overview" | "mail" | "config" | "system";
 
@@ -53,5 +53,6 @@ export const NAV: NavItem[] = [
   { to: "/system/notifications", label: "nav.notifications", icon: BellRing, group: "system", adminOnly: true },
   { to: "/system/cluster", label: "nav.cluster", icon: Boxes, group: "system", adminOnly: true, module: "cluster" },
   { to: "/system/backups", label: "nav.backups", icon: DatabaseBackup, group: "system", adminOnly: true },
+  { to: "/system/tasks", label: "nav.tasks", icon: CalendarClock, group: "system", adminOnly: true },
   { to: "/system/import-pmg", label: "nav.import_pmg", icon: FileInput, group: "system", adminOnly: true, module: "pmg_import" },
 ];

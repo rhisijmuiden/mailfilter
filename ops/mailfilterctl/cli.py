@@ -4,7 +4,7 @@ import json
 import os
 import sys
 
-from . import archive, backup, events, jobs, remote, setup, system, web
+from . import archive, backup, events, jobs, remote, setup, system, tasks, web
 from .util import CtlError, human_size
 
 
@@ -62,7 +62,7 @@ def _job_setup_finish(job: jobs.Job) -> dict:
 
 jobs.HANDLERS.update(update=_job_update, backup=_job_backup, restore=_job_restore, remote_sync=_job_remote_sync,
                      web=_job_web, setup=_job_setup, setup_install=_job_setup_install,
-                     setup_finish=_job_setup_finish)
+                     setup_finish=_job_setup_finish, task=tasks.handle)
 
 
 def _launch(kind: str, params: dict, wait: bool) -> dict:
@@ -157,6 +157,21 @@ def build_parser() -> argparse.ArgumentParser:
     # A job, because it changes /etc (the web interface itself runs with a read-only /etc)
     sf = su.add_parser("finish", help="close the wizard")
     sf.add_argument("--wait", action="store_true")
+    tk = sub.add_parser("task", help="scheduled tasks: app update, OS updates, dist-upgrade").add_subparsers(
+        dest="action", required=True)
+    tk.add_parser("list", help="tasks with their schedule, next and last run")
+    tset = tk.add_parser("set", help="change a task: task set os_update enabled=true time=03:30 frequency=daily")
+    tset.add_argument("name", choices=tasks.TASKS)
+    tset.add_argument("set", nargs="*", metavar="KEY=VALUE")
+    tset.add_argument("--stdin", action="store_true", help="read the settings as JSON from stdin")
+    trun = tk.add_parser("run", help="run a task now")
+    trun.add_argument("name", choices=tasks.TASKS)
+    trun.add_argument("--by", default="", help="who started it (shown in the history)")
+    trun.add_argument("--wait", action="store_true")
+    th = tk.add_parser("history", help="recent runs, newest first")
+    th.add_argument("--task", choices=tasks.TASKS)
+    th.add_argument("--limit", type=int, default=50)
+    tk.add_parser("tick", help="start the tasks that are due (run every minute by mailfilter-tasks.timer)")
     ev = sub.add_parser("events", help="recent system events (for alerts)")
     ev.add_argument("--limit", type=int, default=50)
 
@@ -240,6 +255,8 @@ def dispatch(a) -> object:
             a.set = []
             return _launch("setup_install", setup.validate_install(_params(a)), a.wait)
         return _launch("setup", setup.validate(_params(a)), a.wait)
+    if a.cmd == "task":
+        return _task(a)
     if a.cmd == "events":
         return {"events": events.recent(max(1, min(a.limit, 500)))}
     if a.cmd == "restore":
@@ -282,6 +299,24 @@ def _params(a) -> dict:
         k, v = kv.split("=", 1)
         params[k] = v
     return params
+
+
+def _task(a) -> object:
+    if a.action == "list":
+        return tasks.list_tasks()
+    if a.action == "set":
+        return tasks.set_task(a.name, _params(a))
+    if a.action == "run":
+        if a.wait:
+            os.environ["MF_JOB_ECHO"] = "1"
+            job = jobs.create("task", {"task": a.name, "trigger": "manual", "by": a.by[:200]})
+            return jobs.run_job(job["id"])
+        return tasks.run_now(a.name, by=a.by)
+    if a.action == "history":
+        return {"runs": tasks.history(max(1, min(a.limit, 200)), a.task)}
+    if a.action == "tick":
+        return tasks.tick()
+    raise CtlError("Unknown command")
 
 
 def _remote(a) -> object:

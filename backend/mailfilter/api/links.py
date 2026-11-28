@@ -39,8 +39,11 @@ KEEP_DAYS = 180
 SCANNER_UA = ("bot", "crawler", "spider", "preview", "scanner", "curl", "wget", "python-requests", "python-httpx",
               "go-http-client", "java/", "okhttp", "libwww", "headless", "barracuda", "mimecast", "proofpoint",
               "safelinks", "microsoft office", "ms-office", "skypeuripreview", "facebookexternalhit", "slackbot")
-MAIL_ICON = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8"/>'
-             '<path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="m16 19 2 2 4-4"/></svg>')
+# The Mailfilter mark (huisstijl/mailfilter/mailfilter-mark.svg)
+MARK = ('<svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true"><defs><linearGradient id="mfg" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#22D3EE"/><stop offset=".55" stop-color="#6366F1"/><stop offset="1" stop-color="#A855F7"/>'
+        '</linearGradient></defs><rect width="64" height="64" rx="16" fill="__FILL__"/><g fill="none" stroke="#fff" stroke-width="3.6" '
+        'stroke-linecap="round" stroke-linejoin="round"><path d="M13 17h38L37 34v11l-10 5V34z"/><path d="M13 17l19 13 19-13"/></g></svg>')
 
 
 # ---- settings -----------------------------------------------------------------------------
@@ -124,10 +127,10 @@ T = {
 
 CSS = """
 @font-face{font-family:Archivo;src:url(/fonts/archivo-latin.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
-:root{--nacht:#1E293B;--koraal:#2563EB;--bg:#F8FAFC;--card:#FFFFFF;--ink:#0F172A;--muted:#475569;--line:#E2E8F0;
---warn:#A86B00;--warn-soft:#FBF0DA;--bad:#C23434;--bad-soft:#FBE5E5;--btn:#1E293B;--btn-ink:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#0F172A;--card:#1E293B;--ink:#F1F5F9;--muted:#94A3B8;--line:#334155;
---warn:#F2B640;--warn-soft:#3A2F17;--bad:#FF7A7A;--bad-soft:#3D1F27;--btn:#F1F5F9;--btn-ink:#0F172A;color-scheme:dark}}
+:root{--nacht:#0B1020;--koraal:#4F46E5;--bg:#F7F8FC;--card:#FFFFFF;--ink:#0B1020;--muted:#4A5470;--line:#E3E7F0;
+--warn:#A86B00;--warn-soft:#FBF0DA;--bad:#C23434;--bad-soft:#FBE5E5;--btn:#0B1020;--btn-ink:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#070B16;--card:#0F1629;--ink:#EEF1FA;--muted:#8B9AB8;--line:#1E2A44;
+--warn:#F2B640;--warn-soft:#3A2F17;--bad:#FF7A7A;--bad-soft:#3D1F27;--btn:#EEF1FA;--btn-ink:#0B1020;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;background:var(--bg);color:var(--ink);
 font:15px/1.55 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;padding:32px 16px;-webkit-font-smoothing:antialiased}
@@ -151,9 +154,8 @@ background:var(--btn);color:var(--btn-ink);text-decoration:none}
 .foot{font-size:12.5px;color:var(--muted);margin-top:22px}
 .foot a{color:inherit}
 .logo img{display:block;max-width:100%;max-height:64px;margin:0 auto}
-.mfmark{display:inline-flex;align-items:center;gap:10px;font-weight:750;font-size:19px;white-space:nowrap}
-.mfmark span{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--koraal);color:#fff}
-.mfmark svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mfmark{display:inline-flex;align-items:center;gap:11px;font-weight:700;font-size:19px;font-stretch:125%;white-space:nowrap}
+.mfmark svg{flex:none;display:block}
 .accent{height:4px;width:48px;background:var(--koraal);border-radius:4px;margin:20px auto 0}
 """
 ICONS = {
@@ -178,7 +180,8 @@ def _head_tail(title: str) -> tuple[str, str, str]:
         if b.get("logo_dark"):
             logo = (f'<picture><source srcset="{e(b["logo_dark"])}" media="(prefers-color-scheme: dark)">{logo}</picture>')
     else:
-        logo = (f'<span class="mfmark"><span style="color:{branding.on_color(b["accent"])}">{MAIL_ICON}</span>{e(b["name"])}</span>')
+        fill = "url(#mfg)" if b["accent"] == branding.DEFAULTS["accent"] else b["accent"]
+        logo = f'<span class="mfmark">{MARK.replace("__FILL__", fill)}{e(b["name"])}</span>'
     return f"<title>{e(title)}{' · ' if title else ''}{e(b['name'])}</title>{head}", logo, b["name"]
 
 
