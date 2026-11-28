@@ -1,25 +1,26 @@
-/* Layout: fixed admin sidebar on the left (RHIS app rule), scrolling work area on the right. */
+/* Layout: fixed admin sidebar on the left, scrolling work area on the right.
+   Neutral default theme; an admin can set own colours under System > Branding (lib/branding.ts). */
 @font-face{font-family:"Archivo";font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url(/fonts/archivo-latin.woff2) format("woff2")}
 :root{
-  --nacht:#14213D; --koraal:#FF6B57; --lucht:#9CC3FF; --wolk:#F6F7FB;
-  --surface:#F6F7FB; --surface-raised:#FFFFFF; --surface-sunk:#EDF0F6; --ink:#14213D; --ink-muted:#4F5B73; --line:#DCE1EB;
-  --accent:#FF6B57; --on-accent:#14213D; --accent-text:#B8392A; --accent-soft:#FFE7E3;
+  --nacht:#1E293B; --koraal:#2563EB; --lucht:#BFDBFE; --wolk:#F8FAFC;
+  --surface:#F8FAFC; --surface-raised:#FFFFFF; --surface-sunk:#F1F5F9; --ink:#0F172A; --ink-muted:#475569; --line:#E2E8F0;
+  --accent:#2563EB; --on-accent:#FFFFFF; --accent-text:#1D4ED8; --accent-soft:#DBEAFE;
   --ok:#1C8A57; --ok-soft:#E3F4EB; --warn:#A86B00; --warn-soft:#FBF0DA; --bad:#C23434; --bad-soft:#FBE5E5; --info:#2E5FB8; --info-soft:#E4EDFC;
-  --code-bg:#0E1626; --code-ink:#DCE4F2;
+  --code-bg:#0F172A; --code-ink:#DCE4F2;
   --font:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:ui-monospace,"SFMono-Regular","Cascadia Mono",Menlo,Consolas,monospace;
   --r-sm:6px; --r-md:10px; --r-lg:16px; --sidebar:248px;
-  --shadow:0 1px 2px rgba(20,33,61,.06),0 8px 24px rgba(20,33,61,.06);
+  --shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.06);
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --surface:#0E1626; --surface-raised:#16213A; --surface-sunk:#111B30; --ink:#EEF1F7; --ink-muted:#A3AEC4; --line:#26324D;
-  --accent-text:#FF8A78; --accent-soft:#3A2230;
-  --ok:#4ACB8C; --ok-soft:#16352B; --warn:#F2B640; --warn-soft:#3A2F17; --bad:#FF7A7A; --bad-soft:#3D1F27; --info:#9CC3FF; --info-soft:#1C2C4D;
-  --code-bg:#0A101C; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark}}
+  --surface:#0F172A; --surface-raised:#1E293B; --surface-sunk:#162033; --ink:#F1F5F9; --ink-muted:#94A3B8; --line:#334155;
+  --accent-text:#93C5FD; --accent-soft:#1E3A66;
+  --ok:#4ACB8C; --ok-soft:#16352B; --warn:#F2B640; --warn-soft:#3A2F17; --bad:#FF7A7A; --bad-soft:#3D1F27; --info:#93C5FD; --info-soft:#1C2C4D;
+  --code-bg:#0B1220; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark}}
 :root[data-theme="dark"]{
-  --surface:#0E1626; --surface-raised:#16213A; --surface-sunk:#111B30; --ink:#EEF1F7; --ink-muted:#A3AEC4; --line:#26324D;
-  --accent-text:#FF8A78; --accent-soft:#3A2230;
-  --ok:#4ACB8C; --ok-soft:#16352B; --warn:#F2B640; --warn-soft:#3A2F17; --bad:#FF7A7A; --bad-soft:#3D1F27; --info:#9CC3FF; --info-soft:#1C2C4D;
-  --code-bg:#0A101C; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark}
+  --surface:#0F172A; --surface-raised:#1E293B; --surface-sunk:#162033; --ink:#F1F5F9; --ink-muted:#94A3B8; --line:#334155;
+  --accent-text:#93C5FD; --accent-soft:#1E3A66;
+  --ok:#4ACB8C; --ok-soft:#16352B; --warn:#F2B640; --warn-soft:#3A2F17; --bad:#FF7A7A; --bad-soft:#3D1F27; --info:#93C5FD; --info-soft:#1C2C4D;
+  --code-bg:#0B1220; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--surface);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
@@ -461,3 +462,15 @@ code.pw{font-size:14px;padding:6px 10px;border-radius:var(--r-sm);background:var
 .timeline .m.n{background:var(--accent);animation:mf-pulse 1.4s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.timeline .m.n{animation:none}}
 .wiz-step:disabled{cursor:not-allowed;opacity:.55}
+
+/* System > Logs */
+.logview{max-height:calc(100vh - 290px);min-height:240px;overflow:auto}
+.logline{display:grid;grid-template-columns:auto auto auto 1fr;gap:10px;align-items:baseline;padding:7px 14px;border-bottom:1px solid var(--line);font-size:12.5px}
+.logline:hover{background:var(--surface-sunk)}
+.logline.p0,.logline.p1,.logline.p2,.logline.p3{box-shadow:inset 3px 0 0 var(--bad)}
+.logline.p4{box-shadow:inset 3px 0 0 var(--warn)}
+.logline .lt{color:var(--ink-muted);white-space:nowrap}
+.logline .lv{padding:2px 8px;font-size:11.5px}
+.logline .ls{max-width:140px;overflow:hidden;text-overflow:ellipsis}
+.logline .lm{white-space:pre-wrap;word-break:break-word;min-width:0}
+@media (max-width:720px){.logline{grid-template-columns:auto auto 1fr}.logline .lm{grid-column:1/-1}.logline .ls{justify-self:start}}
