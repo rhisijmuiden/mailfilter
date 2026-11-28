@@ -4,7 +4,7 @@ import json
 import os
 import sys
 
-from . import archive, backup, events, jobs, remote, setup, system, web
+from . import archive, backup, events, firewall, jobs, remote, setup, system, web
 from .util import CtlError, human_size
 
 
@@ -56,8 +56,17 @@ def _job_setup_finish(job: jobs.Job) -> dict:
     return setup.finish()
 
 
+def _job_firewall(job: jobs.Job) -> dict:
+    return firewall.apply(job.params, log=job.log, step=job.step)
+
+
+def _job_firewall_rollback(job: jobs.Job) -> dict:
+    return firewall.rollback(log=job.log, step=job.step)
+
+
 jobs.HANDLERS.update(update=_job_update, backup=_job_backup, restore=_job_restore, remote_sync=_job_remote_sync,
-                     web=_job_web, setup=_job_setup, setup_finish=_job_setup_finish)
+                     web=_job_web, setup=_job_setup, setup_finish=_job_setup_finish,
+                     firewall=_job_firewall, firewall_rollback=_job_firewall_rollback)
 
 
 def _launch(kind: str, params: dict, wait: bool) -> dict:
@@ -149,6 +158,32 @@ def build_parser() -> argparse.ArgumentParser:
     # A job, because it changes /etc (the web interface itself runs with a read-only /etc)
     sf = su.add_parser("finish", help="close the wizard")
     sf.add_argument("--wait", action="store_true")
+    fw = sub.add_parser("firewall", help="firewall (nftables) and automatic bans (fail2ban)").add_subparsers(
+        dest="action", required=True)
+    fw.add_parser("show", help="settings, services with their ports, status")
+    fr = fw.add_parser("reload", help="write the rules again from firewall.json and the ports on this server")
+    fr.add_argument("--seed-management", action="append", default=[], metavar="NET",
+                    help="management network for a first install (only used when firewall.json does not exist yet)")
+    fr.add_argument("--keep-ip", help="with --seed-management: also allow this address (the installer's SSH session)")
+    fa = fw.add_parser("apply", help="new settings as JSON on stdin (undone after 3 minutes unless confirmed)")
+    fa.add_argument("--stdin", action="store_true", required=True)
+    fa.add_argument("--wait", action="store_true")
+    fw.add_parser("confirm", help="keep the last change")
+    fb = fw.add_parser("rollback", help="undo the last unconfirmed change")
+    fb.add_argument("--timer", action="store_true", help=argparse.SUPPRESS)
+    fb.add_argument("--wait", action="store_true")
+    fw.add_parser("reset", help="rescue: open the web interface and SSH to everyone again")
+    frg = fw.add_parser("register", help="open the port(s) of a module: firewall register snmp --port 161/udp --label SNMP")
+    frg.add_argument("key")
+    frg.add_argument("--port", action="append", default=[], required=True)
+    frg.add_argument("--label", default="")
+    frg.add_argument("--default", default="management", choices=list(firewall.MODES))
+    fu = fw.add_parser("unregister", help="close the port(s) of a module again")
+    fu.add_argument("key")
+    fw.add_parser("bans", help="addresses banned now (fail2ban and CrowdSec)")
+    fn = fw.add_parser("unban", help="lift a ban")
+    fn.add_argument("ip")
+
     ev = sub.add_parser("events", help="recent system events (for alerts)")
     ev.add_argument("--limit", type=int, default=50)
 
@@ -229,6 +264,8 @@ def dispatch(a) -> object:
         if a.action == "finish":
             return _launch("setup_finish", {}, a.wait)
         return _launch("setup", setup.validate(_params(a)), a.wait)
+    if a.cmd == "firewall":
+        return _firewall(a)
     if a.cmd == "events":
         return {"events": events.recent(max(1, min(a.limit, 500)))}
     if a.cmd == "restore":
@@ -271,6 +308,43 @@ def _params(a) -> dict:
         k, v = kv.split("=", 1)
         params[k] = v
     return params
+
+
+def _firewall(a) -> object:
+    act = a.action
+    if act == "show":
+        return firewall.show()
+    if act == "reload":
+        return firewall.reload(seed_management=a.seed_management, keep_ip=a.keep_ip)
+    if act == "apply":
+        params = _params(a)
+        cfg = firewall.validate(params.get("config"))
+        client_ip = params.get("client_ip")
+        accept = bool(params.get("accept_lockout"))
+        problems = firewall.lockout_problems(cfg, firewall.context(), client_ip)
+        if problems and not accept:
+            raise CtlError(" ".join(problems))
+        return _launch("firewall", {"config": cfg, "client_ip": client_ip, "accept_lockout": accept}, a.wait)
+    if act == "confirm":
+        return firewall.confirm()
+    if act == "rollback":
+        if a.timer:
+            out = firewall.rollback(log=print)
+            if out["message"] != "Nothing to undo":
+                events.emit("firewall.rolled_back", True, "An unconfirmed firewall change was undone after 3 minutes")
+            return out
+        return _launch("firewall_rollback", {}, a.wait)
+    if act == "reset":
+        return firewall.reset()
+    if act == "register":
+        return firewall.register(a.key, a.port, a.label, a.default)
+    if act == "unregister":
+        return firewall.unregister(a.key)
+    if act == "bans":
+        return firewall.bans()
+    if act == "unban":
+        return firewall.unban(a.ip)
+    raise CtlError("Unknown command")
 
 
 def _remote(a) -> object:

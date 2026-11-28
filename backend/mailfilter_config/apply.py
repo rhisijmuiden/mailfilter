@@ -24,6 +24,7 @@ from .render import (LDAP_DIR, DOVECOT_MAILTRAP, MAILTRAP_JSON, MAILTRAP_USERS, 
 from .validate import check
 
 STATE_FILE = "/etc/mailfilter/gateway.json"
+FIREWALL_CTL = "/usr/local/sbin/mailfilterctl"
 DKIM_DIR = "/var/lib/rspamd/dkim"
 DKIM_MAP = "/etc/mailfilter/rspamd/dkim_selectors.map"
 MASTER_CF = "/etc/postfix/master.cf"
@@ -340,7 +341,12 @@ class Applier:
             self.run("dovecot restart", "systemctl", "restart", "dovecot")
             report.reloaded.append("dovecot")
         nft_file = "/etc/mailfilter/nftables/relay_ports.nft"
-        if nft_file in changed:
+        if nft_file in changed and os.path.exists(FIREWALL_CTL) and self.root in ("", "/"):
+            # Security > Firewall renders every rule: the new ports get their own rule there,
+            # with the allowed sources the admin chose for them.
+            self.run("firewall", FIREWALL_CTL, "firewall", "reload")
+            report.reloaded.append("nftables")
+        elif nft_file in changed:
             res = self.run_cmd(("nft", "list", "set", "inet", "mailfilter", "relay_ports"))
             if res.returncode == 0:
                 self.run("firewall", "nft", "-f", self.path(nft_file))

@@ -218,7 +218,8 @@ run apt-get update
 PKGS=(postfix postfix-lmdb postfix-ldap rspamd redis-server clamav-daemon clamav-freshclam dovecot-core dovecot-imapd
       unbound dns-root-data caddy certbot nftables unattended-upgrades postgresql
       python3 python3-venv python3-psycopg python3-dnspython python3-httpx python3-cryptography
-      nodejs npm sudo git zstd gnupg openssh-client curl dnsutils ca-certificates jq e2fsprogs crowdsec)
+      nodejs npm sudo git zstd gnupg openssh-client curl dnsutils ca-certificates jq e2fsprogs crowdsec
+      fail2ban python3-systemd)
 run apt-get install -y --no-install-recommends "${PKGS[@]}"
 # Postfix replaces Debian's default Exim; clean up what is left of it
 if dpkg -l 'exim4*' 2>/dev/null | grep '^[ri]i' >/dev/null; then run apt-get purge -y 'exim4*'; fi
@@ -278,7 +279,7 @@ ok "Lists and maps in $MF_ETC"
 # ---------------------------------------------------------------------------
 step "Firewall (nftables, IPv4 and IPv6)"
 configure_firewall
-ok "Open: 22, 25, 465, 587 and the web interface (extra relay ports follow below)"
+ok "Open: SSH, 25, 465, 587 and the web interface; manage it under Security > Firewall"
 
 # ---------------------------------------------------------------------------
 step "HTTPS certificate (Let's Encrypt)"
@@ -528,7 +529,7 @@ fi
 
 step "Self-test"
 FAILED=0
-for s in unbound postfix rspamd clamav-daemon redis-server dovecot postgresql nftables crowdsec caddy mailfilter-tracer mailfilter-web \
+for s in unbound postfix rspamd clamav-daemon redis-server dovecot postgresql nftables fail2ban crowdsec caddy mailfilter-tracer mailfilter-web \
          mailfilter-backup.timer mailfilter-abuse.timer mailfilter-notify.timer mailfilter-cluster.timer mailfilter-archive.timer \
          mailfilter-blacklist.timer mailfilter-dkim-rotate.timer mailfilter-quarantine-report.timer mailfilter-monthly-report.timer; do
   [[ $s == caddy && $WEB_MODE == public && $HAVE_CERT == 0 ]] && continue

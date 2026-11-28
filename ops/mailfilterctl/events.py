@@ -24,6 +24,8 @@ Names:
   remote.succeeded / remote.failed       copy to the remote location (after a backup, or by hand)
   restore.succeeded / restore.failed     also a restore from the remote location (params.remote)
   update.succeeded / update.failed
+  firewall.succeeded / firewall.failed   a firewall change from the web interface
+  firewall.rolled_back                   an unconfirmed firewall change was undone by the timer
 """
 from __future__ import annotations
 

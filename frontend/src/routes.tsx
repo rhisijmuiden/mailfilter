@@ -36,6 +36,7 @@ const Trace = lazy(() => import("./pages/Trace"));
 const Usage = lazy(() => import("./pages/Usage"));
 const Users = lazy(() => import("./pages/Users"));
 const WebAccess = lazy(() => import("./pages/WebAccess"));
+const Firewall = lazy(() => import("./pages/Firewall"));
 
 // reseller: also open to reseller logins, which only get these routes.
 // module: shows "this module is switched off" instead while the module is off (System > Modules).
@@ -71,6 +72,7 @@ export const ROUTES: AppRoute[] = [
   { path: "/system/api", element: (me) => <ApiAccess me={me} />, module: "api" },
   { path: "/system/modules", element: () => <Modules />, adminOnly: true },
   { path: "/system/web", element: () => <WebAccess />, adminOnly: true },
+  { path: "/system/firewall", element: () => <Firewall />, adminOnly: true },
   { path: "/setup", element: (me) => <Setup me={me} />, adminOnly: true },
   { path: "/system/branding", element: () => <Branding />, adminOnly: true },
   { path: "/system/security", element: (me) => <Security me={me} />, adminOnly: true },
