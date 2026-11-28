@@ -25,7 +25,7 @@ MAX_IMAGE = 256 * 1024
 IMAGE_TYPES = {"image/svg+xml", "image/png", "image/webp", "image/jpeg", "image/x-icon", "image/vnd.microsoft.icon"}
 
 # Neutral default (keep in step with frontend/src/lib/branding.ts and styles/app.css)
-DEFAULTS: dict[str, Any] = {"name": "Mailfilter", "accent": "#2563EB", "primary": "#1E293B"}
+DEFAULTS: dict[str, Any] = {"name": "Mailfilter", "accent": "#4F46E5", "primary": "#0B1020"}
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
@@ -92,7 +92,7 @@ def on_color(hex_color: str) -> str:
     r, g, b = (int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5))
     lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (r, g, b)]
     lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
-    return "#0F172A" if lum > 0.179 else "#FFFFFF"
+    return "#0B1020" if lum > 0.179 else "#FFFFFF"
 
 
 def public(db: Session) -> dict[str, Any]:

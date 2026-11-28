@@ -108,7 +108,7 @@ def test_settings_and_run(admin, customer, flow, sent):
     to = {x[0]: x for x in sent}
     nl = to["info@klant.nl"]
     assert nl[1].startswith("Je mailrapport over") and "Spam tegengehouden: 2" in nl[2] and "Virussen tegengehouden: 1" in nl[2]
-    assert "#2563EB" in nl[3]  # default (neutral) branding accent
+    assert "#4F46E5" in nl[3]  # default (neutral) branding accent
     assert to["admin@rhis.nl"][1].startswith("Mail report for all customers")
     with session() as db:
         assert not monthly.run(db, NOW).ran  # once a month

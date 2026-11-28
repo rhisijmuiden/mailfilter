@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Branding
+- Own Mailfilter house style as the default: a logo of an envelope that runs into a funnel, ink black and indigo with a cyan-to-violet gradient, Archivo Expanded for the name (`huisstijl/mailfilter/`).
 - A fresh install has a neutral look: own icon and colours, no RHIS logo or RHIS colours. The "Powered by RHIS" mark at the bottom right is smaller and quieter.
 - System › Branding has a "Use RHIS house style" button that sets the RHIS colours, logo and browser icon in one click.
 
