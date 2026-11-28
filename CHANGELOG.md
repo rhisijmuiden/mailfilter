@@ -7,6 +7,7 @@
 - The wizard: own user name and password, optional two-factor login (recommended directly on the internet), server name, network & web access, then **Install** with a status dot per step, warnings and a live log, then modules, domains, relay access, e-mail sending and backups. *Finish setup* closes port 8080.
 - The Proxmox template's first start no longer needs internet and takes about a minute; its output no longer goes to the console (which could stall the container).
 - Packages that are already there are not fetched again, so the template installs without the Debian mirrors.
+- CrowdSec's local API moves from 127.0.0.1:8080 to 127.0.0.1:8180, so it no longer clashes with the setup wizard or the web interface on port 8080 (proxy and http mode).
 
 ### Network & web access
 - IPv4 and IPv6 listen address of the web interface (an address, all or none) and its port, under System › Network & web access, in the wizard and as `--web-listen-v4` / `--web-listen-v6`.

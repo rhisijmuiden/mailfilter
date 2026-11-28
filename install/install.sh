@@ -282,6 +282,19 @@ else
   warn "crowdsec-firewall-bouncer not in the Debian archive; CrowdSec detects attacks but cannot block them yet."
 fi
 ok "Packages installed"
+# CrowdSec's local API listens on 127.0.0.1:8080 by default: the port of the setup wizard
+# (and of the web interface in http mode). It moves to 127.0.0.1:8180, together with the
+# address its own tools (cscli, the firewall bouncer) use to reach it.
+crowdsec_api_port() {
+  local f
+  [[ -f /etc/crowdsec/config.yaml ]] || return 0
+  sed -i -E 's#^([[:space:]]*listen_uri:[[:space:]]*)127\.0\.0\.1:8080[[:space:]]*$#\1127.0.0.1:8180#' /etc/crowdsec/config.yaml
+  for f in /etc/crowdsec/local_api_credentials.yaml /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml; do
+    [[ -f $f ]] && sed -i -E 's#(https?://)(127\.0\.0\.1|localhost):8080/?#\1127.0.0.1:8180/#' "$f"
+  done
+  return 0
+}
+crowdsec_api_port
 if [[ $SETUP == 1 ]]; then
   # The mail services stay off until the setup wizard has chosen how this server works.
   for u in postfix rspamd dovecot clamav-daemon clamav-freshclam crowdsec crowdsec-firewall-bouncer unbound; do

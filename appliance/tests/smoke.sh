@@ -7,7 +7,7 @@
 set -Eeuo pipefail
 TAR=${1:?template .tar.zst}
 CT=mf-ct-smoke-$$; IMG=mf-ct-smoke-$$
-fail() { echo "FAIL: $*" >&2; docker exec "$CT" sh -c 'tail -n 100 /var/log/mailfilter-install.log; journalctl -u mailfilter-firstboot --no-pager | tail -n 60' >&2 || true; exit 1; }
+fail() { echo "FAIL: $*" >&2; docker exec "$CT" sh -c 'tail -n 100 /var/log/mailfilter-install.log; journalctl -u mailfilter-firstboot --no-pager | tail -n 60; journalctl -u crowdsec --no-pager | tail -n 20' >&2 || true; exit 1; }
 cleanup() { docker rm -f "$CT" >/dev/null 2>&1 || true; docker rmi -f "$IMG" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 ex() { docker exec "$CT" "$@"; }
