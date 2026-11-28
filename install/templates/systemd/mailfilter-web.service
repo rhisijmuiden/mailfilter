@@ -8,6 +8,8 @@ Wants=postgresql.service
 Type=simple
 User=mailfilter
 Group=mailfilter
+# Read the systemd journal for System > Logs (read-only; no root needed)
+SupplementaryGroups=systemd-journal
 WorkingDirectory=/var/lib/mailfilter
 Environment=PYTHONUNBUFFERED=1
 # FORWARDED_ALLOW_IPS: Caddy, plus the reverse proxy when there is one (written by install/lib/web.sh)

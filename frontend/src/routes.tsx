@@ -26,6 +26,7 @@ const Notifications = lazy(() => import("./pages/Notifications"));
 const ImportPmg = lazy(() => import("./pages/ImportPmg"));
 const LinkClicks = lazy(() => import("./pages/LinkClicks"));
 const Lists = lazy(() => import("./pages/Lists"));
+const Logs = lazy(() => import("./pages/Logs"));
 const Quarantine = lazy(() => import("./pages/Quarantine"));
 const QuarantineReport = lazy(() => import("./pages/QuarantineReport"));
 const RelayAccess = lazy(() => import("./pages/RelayAccess"));
@@ -70,6 +71,7 @@ export const ROUTES: AppRoute[] = [
   { path: "/system/backups", element: () => <Backups />, adminOnly: true },
   { path: "/system/tasks", element: () => <ScheduledTasks />, adminOnly: true },
   { path: "/audit", element: (me) => <AuditLog me={me} /> },
+  { path: "/system/logs", element: () => <Logs />, adminOnly: true },
   { path: "/system/api", element: (me) => <ApiAccess me={me} />, module: "api" },
   { path: "/system/modules", element: () => <Modules />, adminOnly: true },
   { path: "/system/web", element: () => <WebAccess />, adminOnly: true },
