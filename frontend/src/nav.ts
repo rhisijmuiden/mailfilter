@@ -1,7 +1,7 @@
 // The left menu. Each feature adds its entries here; `group` decides the section.
 import type { LucideIcon } from "lucide-react";
 import type { ModuleKey } from "./lib/modules";
-import { Archive, Braces, Building2, CalendarClock, Flag, FileChartColumn, FlaskConical, AtSign, BellRing, Boxes, Cloud, DatabaseBackup, FileInput, Gauge, Globe, KeyRound, LayoutDashboard, ListChecks, Logs, MailCheck, MousePointerClick, Network, Palette, Puzzle, Receipt, Router as RouterIcon, ScrollText, Search, Send, ShieldAlert, ShieldCheck, SlidersHorizontal, Users } from "lucide-react";
+import { Archive, Braces, BrickWall, Building2, CalendarClock, Flag, FileChartColumn, FlaskConical, AtSign, BellRing, Boxes, Cloud, DatabaseBackup, FileInput, Gauge, Globe, KeyRound, LayoutDashboard, ListChecks, Logs, MailCheck, MousePointerClick, Network, Palette, Puzzle, Receipt, Router as RouterIcon, ScrollText, Search, Send, ShieldAlert, ShieldCheck, SlidersHorizontal, Users } from "lucide-react";
 
 export type NavGroup = "overview" | "mail" | "config" | "system";
 
@@ -46,6 +46,7 @@ export const NAV: NavItem[] = [
   { to: "/system/web", label: "nav.web_access", icon: RouterIcon, group: "system", adminOnly: true },
   { to: "/system/branding", label: "nav.branding", icon: Palette, group: "system", adminOnly: true },
   { to: "/system/security", label: "nav.security", icon: KeyRound, group: "system", adminOnly: true },
+  { to: "/system/firewall", label: "nav.firewall", icon: BrickWall, group: "system", adminOnly: true },
   { to: "/audit", label: "nav.audit", icon: ScrollText, group: "system" },
   { to: "/system/logs", label: "nav.logs", icon: Logs, group: "system", adminOnly: true },
   { to: "/system/api", label: "nav.api", icon: Braces, group: "system", module: "api" },
