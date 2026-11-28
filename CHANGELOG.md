@@ -12,6 +12,8 @@
 
 ### Network & web access
 - IPv4 and IPv6 listen address of the web interface (an address, all or none) and its port, under System › Network & web access, in the wizard and as `--web-listen-v4` / `--web-listen-v6`.
+- The web app's internal port moves from 127.0.0.1:8000 to 127.0.0.1:18000 (`MF_APP_PORT`, installer option `--app-port`). An extra relay port 8000 (older setups) no longer stops Postfix from starting. Existing servers move over with `mailfilter update`.
+- Extra relay ports can no longer be a port Mailfilter itself uses (web interface, web app, wizard 8080, CrowdSec 8180, ClamAV, Rspamd); the web interface port cannot be an extra relay port either.
 
 ### Logins
 - Admin logins can be a plain user name (default `admin`) with a separate e-mail address for password resets (My account).

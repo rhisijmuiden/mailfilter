@@ -7,6 +7,7 @@ place (lower-case domains, canonical networks), so render() gets clean input.
 from __future__ import annotations
 
 import ipaddress
+import os
 import re
 from dataclasses import dataclass
 
@@ -14,8 +15,30 @@ from .rules import problems as rule_problems
 from .model import (ALL_TLS_MODES, DOMAIN_KINDS, LDAP_PRESETS, LDAP_SECURITY, RECIPIENT_CHECKS, LISTENER_TLS, MAILTRAP_MODES, PROTOCOLS,
                     TLS_MODES, GatewayConfig)
 
-# Ports the gateway itself uses; an extra relay listener may not take them.
-RESERVED_PORTS = {22, 25, 53, 80, 443, 465, 587, 993, 3310, 5432, 6379, 11332, 11333, 11334, 11335}
+# Ports the gateway itself uses; an extra relay listener may not take them. Postfix listens on
+# every address, so a port that a local service holds on 127.0.0.1 stops Postfix from starting.
+# 8080: the setup wizard (and the proxy-mode default); 8180: CrowdSec's
+# local API; 6060: CrowdSec metrics; 143/993: Dovecot.
+RESERVED_PORTS = {22, 25, 53, 80, 143, 443, 465, 587, 993, 3310, 5432, 6060, 6379, 8080, 8180,
+                  11332, 11333, 11334, 11335}
+
+
+def _env_ports() -> dict[str, int]:
+    """MF_WEB_PORT (the web interface) and MF_APP_PORT (the web app on 127.0.0.1, default
+    18000) from mailfilter.env: also off limits for relay listeners."""
+    out: dict[str, int] = {}
+    path = os.path.join(os.environ.get("MF_ETC", "/etc/mailfilter"), "mailfilter.env")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                key, _, value = line.strip().partition("=")
+                value = value.strip('"')
+                if key in ("MF_WEB_PORT", "MF_APP_PORT") and value.isdigit():
+                    out[key] = int(value)
+    except OSError:
+        pass
+    out.setdefault("MF_APP_PORT", 18000)
+    return out
 # Where the gateway accepts mail itself: delivering to these on a local address is a loop.
 OWN_SMTP_PORTS = {25, 465, 587}
 MIN_PREFIX = {4: 16, 6: 32}
@@ -235,6 +258,7 @@ def validate(cfg: GatewayConfig) -> list[Problem]:
 
     # ---- extra relay listeners ----------------------------------------------
     ports_seen = set()
+    own = _env_ports() if cfg.relay_ports else {}
     for i, p in enumerate(cfg.relay_ports):
         f = f"relay_ports[{i}]"
         port = int(p.port)
@@ -243,6 +267,12 @@ def validate(cfg: GatewayConfig) -> list[Problem]:
         elif port in RESERVED_PORTS:
             add(f"{f}.port", "port_reserved", f"Port {port} is already used by the Mailfilter itself.",
                 f"Poort {port} wordt al door de Mailfilter zelf gebruikt.")
+        elif port == own.get("MF_WEB_PORT"):
+            add(f"{f}.port", "port_reserved", f"Port {port} is the port of the web interface.",
+                f"Poort {port} is de poort van de webinterface.")
+        elif port == own.get("MF_APP_PORT"):
+            add(f"{f}.port", "port_reserved", f"Port {port} is the internal port of the web app.",
+                f"Poort {port} is de interne poort van de webapp.")
         if port in ports_seen:
             add(f"{f}.port", "port_duplicate", f"Port {port} is listed twice.", f"Poort {port} staat er twee keer in.")
         ports_seen.add(port)

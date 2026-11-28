@@ -55,6 +55,7 @@ Usage: install.sh [options]
   --web-url URL           Address users open, on the reverse proxy (--web-mode proxy)
   --web-port PORT         Port of the web interface: HTTPS port for --web-mode internal (default 443),
                           HTTP port for proxy (default 8080) or http (default 80)
+  --app-port PORT         Internal port of the web app on 127.0.0.1 (default 18000)
   --web-listen-v4 ADDR    IPv4 address the web interface listens on ("all" or "none"; default all)
   --web-listen-v6 ADDR    IPv6 address the web interface listens on ("all" or "none"; default all)
   --web-from CIDR         Only allow the web interface from here (internal and http). Repeatable
@@ -74,7 +75,7 @@ EOF
 }
 
 RELAY_NETS=(); RELAY_PORTS=(); SSH_FROM=(); SKIP_CERT=0; NONINTERACTIVE=0; RECONFIGURE=0
-WEB_MODE=""; WEB_PORT=""; WEB_URL=""; TRUSTED_PROXIES=(); WEB_FROM=(); WEB_CERT_IN=""; WEB_KEY_IN=""
+WEB_MODE=""; WEB_PORT=""; APP_PORT=""; WEB_URL=""; TRUSTED_PROXIES=(); WEB_FROM=(); WEB_CERT_IN=""; WEB_KEY_IN=""
 HOSTNAME_FQDN=""; ADMIN_EMAIL=""; ADMIN_LOGIN=""; FIRST_DOMAIN=""; FIRST_DEST=""; IMAGE=0; SETUP=0
 WEB_LISTEN_V4=""; WEB_LISTEN_V6=""; ADMIN_PASSWORD=""; ADMIN_PASSWORD_STDIN=0; NO_ARGS=0
 [[ $# -eq 0 ]] && NO_ARGS=1
@@ -97,6 +98,7 @@ while [[ $# -gt 0 ]]; do
     --trusted-proxy) [[ $2 == - ]] || TRUSTED_PROXIES+=("$2"); shift 2 ;;
     --web-url) WEB_URL=$2; shift 2 ;;
     --web-port) WEB_PORT=$2; shift 2 ;;
+    --app-port) APP_PORT=$2; shift 2 ;;
     --web-from) WEB_FROM_ASKED=1; [[ $2 == - ]] || WEB_FROM+=("$2"); shift 2 ;;
     --web-cert) WEB_CERT_IN=$2; shift 2 ;;
     --web-key) WEB_KEY_IN=$2; shift 2 ;;
@@ -208,7 +210,10 @@ if [[ -n $FIRST_DOMAIN ]]; then ask FIRST_DEST "Mail server that receives clean 
 for n in "${RELAY_NETS[@]}"; do is_ipv4 "$n" || is_ipv6 "$n" || die "Not a valid IP address or network: $n"; done
 for p in "${RELAY_PORTS[@]}"; do
   [[ $p =~ ^[0-9]+$ && $p -ge 1 && $p -le 65535 ]] || die "Not a valid port: $p"
-  [[ $p == 25 || $p == 465 || $p == 587 || $p == 80 || $p == 443 ]] && die "Port $p is already used by Mailfilter"
+  # Postfix listens on every address: a port a local service holds would stop it from starting
+  case " 22 25 53 80 143 443 465 587 993 3310 5432 6060 6379 8080 8180 11332 11333 11334 11335 ${WEB_PORT:-} ${APP_PORT:-18000} " in
+    *" $p "*) die "Port $p is already used by Mailfilter itself; choose another relay port (for example 2525)" ;;
+  esac
 done
 for n in "${SSH_FROM[@]}"; do is_ipv4 "$n" || is_ipv6 "$n" || die "Not a valid SSH source: $n"; done
 ok "Host name: $HOSTNAME_FQDN"

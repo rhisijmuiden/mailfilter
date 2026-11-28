@@ -12,7 +12,7 @@ from . import paths
 from .util import CtlError, run
 
 MODES = ("public", "internal", "proxy", "http")
-RESERVED_PORTS = {25, 465, 587, 993, 8000, 11332, 11333, 11334}
+RESERVED_PORTS = {25, 465, 587, 993, 6060, 8180, 18000, 11332, 11333, 11334}
 _URL = re.compile(r"^https?://[^/\s\"']+(/[^\s\"']*)?$")
 
 
@@ -79,6 +79,17 @@ def _listen(value, version: int) -> str:
     return str(ip)
 
 
+def _relay_ports() -> set[int]:
+    """Extra relay listeners (Postfix, on every address) from gateway.json."""
+    try:
+        import json
+
+        gw = json.loads((paths.etc() / "gateway.json").read_text())
+        return {int(p.get("port", 0)) for p in gw.get("relay_ports") or [] if isinstance(p, dict)}
+    except (OSError, ValueError, TypeError):
+        return set()
+
+
 def validate(params: dict) -> dict:
     mode = params.get("mode")
     if mode not in MODES:
@@ -96,6 +107,8 @@ def validate(params: dict) -> dict:
         # With HTTPS on its own port, port 80 still only redirects to it.
         if not 1 <= port <= 65535 or port in RESERVED_PORTS or (mode == "internal" and port == 80):
             raise CtlError(f"Port {port} cannot be used for the web interface")
+        if port in _relay_ports():
+            raise CtlError(f"Port {port} is an extra relay port (Postfix); choose another port for the web interface")
         if mode != "internal" or port != 443:
             out["port"] = port
     if mode == "proxy":
