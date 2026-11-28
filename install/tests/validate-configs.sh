@@ -51,6 +51,8 @@ check "DMARC report address lives on the host name" bash -c '[[ $(postconf -xh v
 check "Spam report addresses go to the mfreport pipe" bash -c 'postconf -xh transport_maps | grep -q "spam@mailfilter01.example.nl=mfreport:" && postconf -xh transport_maps | grep -q "notspam@mailfilter01.example.nl=mfreport:" && postconf -M mfreport/unix | grep -q mailfilter-spam-report && [[ $(postconf -xh mfreport_destination_recipient_limit) == 1 ]]'
 # shellcheck disable=SC2016
 check "archive copies go to the mfarchive pipe" bash -c 'postconf -xh transport_maps | grep -q "archive.mailfilter.invalid=mfarchive:" && postconf -M mfarchive/unix | grep -q mailfilter-archive-deliver && [[ $(postconf -xh recipient_bcc_maps) == hash:/etc/mailfilter/postfix/archive_bcc ]]'
+# shellcheck disable=SC2016
+check "system mail for the host name goes to local, never to the virtual agent" bash -c '[[ $(postconf -xh virtual_transport) == local ]]'
 check "master.cf has the mailfilter-config block" grep -q '^# BEGIN mailfilter-config' /etc/postfix/master.cf
 
 RSPAMD_PASSWORD_HASH=$(rspamadm pw -q -p test)
@@ -71,6 +73,7 @@ check "rspamadm configtest after seed" rspamadm configtest
 chmod 0751 /etc/mailfilter
 # shellcheck disable=SC2016  # expanded by the inner bash
 check "_rspamd can read the Mailfilter maps" bash -c 'for f in /etc/mailfilter/rspamd/*; do runuser -u _rspamd -- cat "$f" >/dev/null || exit 1; done'
+check "rspamd settings use no /0 mask (Rspamd 3.11+ crashes on it)" bash -c '! grep -Eq "/0[\"]" /etc/rspamd/local.d/settings.conf'
 check "rspamd quarantine action known" bash -c 'rspamadm configdump actions 2>/dev/null | grep -qi quarantine'
 
 render "$TPL/dovecot/dovecot.conf" /etc/dovecot/dovecot.conf

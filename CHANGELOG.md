@@ -10,6 +10,10 @@
 - Packages that are already there are not fetched again, so the template installs without the Debian mirrors.
 - CrowdSec's local API moves from 127.0.0.1:8080 to 127.0.0.1:8180, so it no longer clashes with the setup wizard or the web interface on port 8080 (proxy and http mode).
 
+### Fixes
+- System mail for the server's own name (cron and service mail to `root@<hostname>`) is delivered locally again. Before, Postfix's virtual agent kept stopping with `bad string length 0 < 1: virtual_mailbox_base` and the mail stayed in the queue.
+- Rspamd 3.11 and newer no longer crash on the inbound throttling rule (`settings.lua: attempt to index local 'res'`): it no longer uses a `/0` network.
+
 ### Network & web access
 - IPv4 and IPv6 listen address of the web interface (an address, all or none) and its port, under System › Network & web access, in the wizard and as `--web-listen-v4` / `--web-listen-v6`.
 - The web app's internal port moves from 127.0.0.1:8000 to 127.0.0.1:18000 (`MF_APP_PORT`, installer option `--app-port`). An extra relay port 8000 (older setups) no longer stops Postfix from starting. Existing servers move over with `mailfilter update`.
