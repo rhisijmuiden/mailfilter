@@ -94,6 +94,14 @@ install_webapp() {
   run systemctl daemon-reload
   run systemctl enable --now mailfilter-notify.timer
 
+  # Every minute: CPU, memory, disks and mail numbers for Statistics > System and for SNMP.
+  # The snapshot folder is readable by snmpd (user Debian-snmp); /var/lib/mailfilter is not.
+  install -d -o mailfilter -g mailfilter -m 0755 /var/lib/mailfilter-stats
+  install -m 0644 "$TPL/systemd/mailfilter-sysstats.service" /etc/systemd/system/mailfilter-sysstats.service
+  install -m 0644 "$TPL/systemd/mailfilter-sysstats.timer" /etc/systemd/system/mailfilter-sysstats.timer
+  run systemctl daemon-reload
+  run systemctl enable --now mailfilter-sysstats.timer
+
   # Every minute: cluster nodes check each other and exchange configuration (idle on a single server)
   install -m 0644 "$TPL/systemd/mailfilter-cluster.service" /etc/systemd/system/mailfilter-cluster.service
   install -m 0644 "$TPL/systemd/mailfilter-cluster.timer" /etc/systemd/system/mailfilter-cluster.timer

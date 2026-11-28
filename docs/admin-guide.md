@@ -51,6 +51,10 @@ Finished months are stored, so the report stays available after the 90 days of t
 
 Customer logins see quantities without prices; reseller logins see only their own customers.
 
+### System status
+
+**Overview › System status** shows CPU, load, memory, disks, disk I/O, network, the mail queue, the database and the services, now and over the last 30 days. See [System status and SNMP](monitoring.md).
+
 ---
 
 ## Mail flow
@@ -291,6 +295,10 @@ See [REST API](api.md).
 - **Through another SMTP server**: host, port, STARTTLS or TLS, user name and password (stored encrypted).
 
 **Send a test message** tries the settings in the form, also before saving, and explains in plain words what went wrong.
+
+### SNMP
+
+**System › SNMP** lets Zabbix, LibreNMS, PRTG or Prometheus read the queues, mail numbers, spam, viruses and load. SNMPv2c and v3 only, with allowed sources; the MIB and templates are downloads on the page. See [System status and SNMP](monitoring.md).
 
 ### Notifications
 

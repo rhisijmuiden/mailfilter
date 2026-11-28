@@ -1,7 +1,7 @@
 // The left menu. Each feature adds its entries here; `group` decides the section.
 import type { LucideIcon } from "lucide-react";
 import type { ModuleKey } from "./lib/modules";
-import { Archive, Braces, BrickWall, Building2, CalendarClock, Flag, FileChartColumn, FlaskConical, AtSign, BellRing, Boxes, Cloud, DatabaseBackup, FileInput, Gauge, Globe, KeyRound, LayoutDashboard, ListChecks, Logs, MailCheck, MousePointerClick, Network, Palette, Puzzle, Receipt, Router as RouterIcon, ScrollText, Search, Send, ShieldAlert, ShieldCheck, SlidersHorizontal, Users } from "lucide-react";
+import { Activity, Archive, Braces, BrickWall, Building2, CalendarClock, Flag, FileChartColumn, FlaskConical, AtSign, BellRing, Boxes, Cloud, DatabaseBackup, FileInput, Gauge, Globe, KeyRound, LayoutDashboard, ListChecks, Logs, MailCheck, MousePointerClick, Network, Palette, Puzzle, Receipt, Router as RouterIcon, ScrollText, Search, Send, Server, ShieldAlert, ShieldCheck, SlidersHorizontal, Users } from "lucide-react";
 
 export type NavGroup = "overview" | "mail" | "config" | "system";
 
@@ -24,6 +24,7 @@ export const GROUPS: NavGroup[] = ["overview", "mail", "config", "system"];
 export const NAV: NavItem[] = [
   { to: "/", label: "nav.dashboard", icon: LayoutDashboard, group: "overview" },
   { to: "/reports/monthly", label: "nav.monthly_report", icon: FileChartColumn, group: "overview", module: "monthly_report" },
+  { to: "/system/stats", label: "nav.system_stats", icon: Server, group: "overview", adminOnly: true },
   { to: "/usage", label: "nav.usage", icon: Receipt, group: "overview", reseller: true, module: "usage" },
   { to: "/trace", label: "nav.trace", icon: Search, group: "mail" },
   { to: "/quarantine", label: "nav.quarantine", icon: ShieldAlert, group: "mail", badge: "quarantine" },
@@ -51,6 +52,7 @@ export const NAV: NavItem[] = [
   { to: "/system/logs", label: "nav.logs", icon: Logs, group: "system", adminOnly: true },
   { to: "/system/api", label: "nav.api", icon: Braces, group: "system", module: "api" },
   { to: "/system/mail", label: "nav.mail_sending", icon: Send, group: "system", adminOnly: true },
+  { to: "/system/snmp", label: "nav.snmp", icon: Activity, group: "system", adminOnly: true },
   { to: "/system/notifications", label: "nav.notifications", icon: BellRing, group: "system", adminOnly: true },
   { to: "/system/cluster", label: "nav.cluster", icon: Boxes, group: "system", adminOnly: true, module: "cluster" },
   { to: "/system/backups", label: "nav.backups", icon: DatabaseBackup, group: "system", adminOnly: true },

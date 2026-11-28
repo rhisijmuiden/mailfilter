@@ -113,6 +113,8 @@ Detailed reference pages: [updates and backups](docs/updates-and-backups.md), [r
 - **Two-factor login** (TOTP, recovery codes), optionally required for admins or for everyone.
 - **Audit log** of every change, filterable and exportable as CSV.
 - **REST API** with scoped API keys, IP restrictions, expiry dates and built-in OpenAPI documentation.
+- **System status**: CPU, memory, disks, disk I/O, load, network and database size, live and as graphs over 30 days.
+- **SNMP monitoring** (v2c and v3, never v1) with a downloadable MIB and templates for Zabbix, LibreNMS, PRTG and Prometheus: queues, stuck mail, messages, spam, viruses and load.
 - **Notifications** by e-mail, Telegram or webhook (JSON, Slack, Mattermost, Discord): service down, queue filling, blocklist, certificate, paused sender, backup or update problem.
 - **Own SMTP settings** for mail that Mailfilter sends itself.
 - **Own branding**: product name, accent and dark colour, logo (with a dark-mode version) and browser icon, used in the web app, on the login page and in report mails. A fresh install uses Mailfilter's own neutral house style (`huisstijl/mailfilter/`).
