@@ -8,7 +8,12 @@
 - MAILFILTER-MIB with queues, stuck mail, mail per 5 min / 1 h / 24 h (spam, virus, delivered…), CPU, load, memory, disk I/O and disks; downloadable MIB and templates for Zabbix, LibreNMS, PRTG and Prometheus.
 - The installer installs snmpd (off until configured).
 
+### Scheduled tasks
+- New page System › Scheduled tasks: application update, nightly Debian package updates (apt upgrade, on by default at 03:30) and a full system upgrade (apt dist-upgrade). Each with its own schedule (daily, weekly, monthly), on/off switch, *Run now*, run history with logs, optional clean-up and restart when an update needs it.
+- A status mail after every run (or only on failure) with the result and the updated packages, through the configured e-mail sending.
+
 ### Branding
+- Own Mailfilter house style as the default: a logo of an envelope that runs into a funnel, ink black and indigo with a cyan-to-violet gradient, Archivo Expanded for the name (`huisstijl/mailfilter/`).
 - A fresh install has a neutral look: own icon and colours, no RHIS logo or RHIS colours. The "Powered by RHIS" mark at the bottom right is smaller and quieter.
 - System › Branding has a "Use RHIS house style" button that sets the RHIS colours, logo and browser icon in one click.
 

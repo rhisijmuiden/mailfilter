@@ -6,7 +6,7 @@
   mailfilter-admin reset-2fa EMAIL             turn off two-factor login (lost phone and codes)
   mailfilter-admin has-users                   exit 0 when at least one user exists
   mailfilter-admin abuse-scan                  pause senders that suddenly send spam (run by a timer)
-  mailfilter-admin notify-check                send alerts by e-mail, Telegram and webhook (run by a timer)
+  mailfilter-admin notify-check                send alerts by e-mail, Telegram and webhook, and task status mails (timer)
   mailfilter-admin system-sample               store CPU, memory, disk and mail numbers for Statistics and SNMP (timer)
   mailfilter-admin write-lists                 rewrite the allow/block list maps for Rspamd
   mailfilter-admin quarantine-report [--now]   send the daily quarantine reports when due
@@ -139,6 +139,18 @@ def main(argv: list[str] | None = None) -> int:
             for a in run_checks(db):
                 print(f"{a.event} {a.key}")
             db.commit()
+            # Status mails of scheduled tasks (System > Scheduled tasks) ride along on this timer.
+            from .tasks_report import send_reports
+
+            try:
+                for job in send_reports(db):
+                    print(f"task-report {job}")
+                db.commit()
+            except Exception:  # noqa: BLE001 - alerts above are already sent; log and go on
+                import logging
+
+                logging.getLogger("mailfilter.tasks").exception("task status mails failed")
+                db.rollback()
             return 0
         if args.cmd == "dkim-rotate":
             from .dkim_rotation import run as rotate

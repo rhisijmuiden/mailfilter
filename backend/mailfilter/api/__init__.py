@@ -4,7 +4,7 @@ from fastapi import APIRouter
 
 from ..modules import require
 from . import (abuse, apikeys, archive, audit, auth, backup, bimi, branding, cloud, cluster, dashboard, digest, dkim, dmarc, dns, feedback, gateway, links, lists, logs, mailtrap,
-               modules, monthly, notify, pmg_import, quarantine, rules, search, smtp, snmp, sysstats, system, trace, usage, users, v1)
+               modules, monthly, notify, pmg_import, quarantine, rules, search, smtp, snmp, sysstats, system, tasks, trace, usage, users, v1)
 
 router = APIRouter(prefix="/api")
 router.include_router(auth.router)
@@ -36,6 +36,7 @@ router.include_router(dmarc.router, dependencies=[require("dmarc")])
 router.include_router(bimi.router)
 router.include_router(bimi.public)
 router.include_router(backup.router)
+router.include_router(tasks.router)
 router.include_router(smtp.router)
 router.include_router(notify.router)
 router.include_router(pmg_import.router, dependencies=[require("pmg_import")])

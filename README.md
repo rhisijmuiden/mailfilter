@@ -117,7 +117,7 @@ Detailed reference pages: [updates and backups](docs/updates-and-backups.md), [r
 - **SNMP monitoring** (v2c and v3, never v1) with a downloadable MIB and templates for Zabbix, LibreNMS, PRTG and Prometheus: queues, stuck mail, messages, spam, viruses and load.
 - **Notifications** by e-mail, Telegram or webhook (JSON, Slack, Mattermost, Discord): service down, queue filling, blocklist, certificate, paused sender, backup or update problem.
 - **Own SMTP settings** for mail that Mailfilter sends itself.
-- **Own branding**: product name, accent and dark colour, logo (with a dark-mode version) and browser icon, used in the web app, on the login page and in report mails. A fresh install has a neutral look.
+- **Own branding**: product name, accent and dark colour, logo (with a dark-mode version) and browser icon, used in the web app, on the login page and in report mails. A fresh install uses Mailfilter's own neutral house style (`huisstijl/mailfilter/`).
 - **Cluster**: keep several Mailfilter servers on the same configuration; each one keeps filtering on its own if another fails.
 - **Import from Proxmox Mail Gateway**: domains, relay networks, address routes, TLS rules, allow and block lists and DKIM keys from a PMG backup file.
 
@@ -221,7 +221,8 @@ Tests: `cd backend && pytest` (set `MAILFILTER_TEST_DB_URL` to an empty test dat
 | `install/` | Installer for Debian 13 and the configuration templates |
 | `ops/` | `mailfilterctl`: updates, backups, restore |
 | `docs/` | Manuals and reference pages (English, Dutch in `docs/nl/`) |
-| `huisstijl/` | RHIS house style: tokens, Archivo font, logos |
+| `huisstijl/` | RHIS house style (preset): tokens, Archivo font, logos |
+| `huisstijl/mailfilter/` | Default Mailfilter house style: logo, colours, type |
 | `prototype/` | The original clickable interface prototype |
 
 ## License

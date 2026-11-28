@@ -119,7 +119,7 @@ Uitgebreide naslagpagina's: [updates en backups](docs/nl/updates-en-backups.md),
 - **SNMP-monitoring** (v2c en v3, nooit v1) met een downloadbare MIB en sjablonen voor Zabbix, LibreNMS, PRTG en Prometheus: wachtrijen, hangende mail, berichten, spam, virussen en belasting.
 - **Meldingen** per e-mail, Telegram of webhook (JSON, Slack, Mattermost, Discord): service gestopt, wachtrij loopt vol, blocklist, certificaat, gepauzeerde afzender, backup- of updateprobleem.
 - **Eigen SMTP-instellingen** voor mail die Mailfilter zelf verstuurt.
-- **Eigen huisstijl**: productnaam, accent- en donkere kleur, logo (ook een versie voor donkere modus) en browsericoon, in de webapp, op de inlogpagina en in rapportmails. Een nieuwe installatie ziet er neutraal uit.
+- **Eigen huisstijl**: productnaam, accent- en donkere kleur, logo (ook een versie voor donkere modus) en browsericoon, in de webapp, op de inlogpagina en in rapportmails. Een nieuwe installatie gebruikt de eigen neutrale Mailfilter-huisstijl (`huisstijl/mailfilter/`).
 - **Cluster**: houd meerdere Mailfilter-servers op dezelfde configuratie; elke server blijft zelfstandig filteren als een andere uitvalt.
 - **Importeren uit Proxmox Mail Gateway**: domeinen, relaynetwerken, adresroutes, TLS-regels, toestaan- en blokkeerlijsten en DKIM-sleutels uit een PMG-backupbestand.
 
@@ -223,7 +223,8 @@ Tests: `cd backend && pytest` (zet `MAILFILTER_TEST_DB_URL` op een lege testdata
 | `install/` | Installer voor Debian 13 en de configuratiesjablonen |
 | `ops/` | `mailfilterctl`: updates, backups, terugzetten |
 | `docs/` | Handleidingen en naslag (Engels, Nederlands in `docs/nl/`) |
-| `huisstijl/` | RHIS-huisstijl: tokens, Archivo-lettertype, logo's |
+| `huisstijl/` | RHIS-huisstijl (voorinstelling): tokens, Archivo-lettertype, logo's |
+| `huisstijl/mailfilter/` | Standaard Mailfilter-huisstijl: logo, kleuren, lettertype |
 | `prototype/` | Het oorspronkelijke klikbare prototype van de interface |
 
 ## Licentie

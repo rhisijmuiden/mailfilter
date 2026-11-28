@@ -2,9 +2,10 @@
 // install can look like its own product. Only the small "Powered by RHIS" mark
 // at the bottom right is fixed (see components/PoweredBy.tsx and LICENSE).
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ImageUp, Info, MailCheck, Palette, RotateCcw, Sparkles, Trash2 } from "lucide-react";
+import { ImageUp, Info, Palette, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MailfilterMark } from "../components/Logo";
 import { PoweredBy } from "../components/PoweredBy";
 import { Card, ErrorText, Field, PageHead } from "../components/ui";
 import { ApiError, api } from "../lib/api";
@@ -184,19 +185,19 @@ export default function Branding() {
 function Preview({ name, accent, primary, logo }: { name: string; accent: string; primary: string; logo: string | null }) {
   const { t } = useTranslation();
   return (
-    <div style={{ position: "relative", border: "1px solid var(--line)", borderRadius: "var(--r-md)", overflow: "hidden", background: "#F8FAFC", color: "#0F172A", minHeight: 210 }}>
+    <div style={{ position: "relative", border: "1px solid var(--line)", borderRadius: "var(--r-md)", overflow: "hidden", background: "#F7F8FC", color: "#0B1020", minHeight: 210 }}>
       <div style={{ display: "grid", gridTemplateColumns: "150px 1fr", minHeight: 210 }}>
-        <div style={{ background: "#fff", borderRight: "1px solid #E2E8F0", padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ background: "#fff", borderRight: "1px solid #E3E7F0", padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
           {logo ? (
             <img src={logo} alt="" style={{ maxWidth: 110, maxHeight: 32, objectFit: "contain", objectPosition: "left" }} />
           ) : (
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <span style={{ width: 22, height: 22, borderRadius: 6, display: "grid", placeItems: "center", background: accent, color: onColor(accent) }}><MailCheck size={13} /></span>
-              <b style={{ fontSize: 13 }}>{name}</b>
+              <MailfilterMark size={22} accent={accent} />
+              <b style={{ fontSize: 12.5, fontStretch: "125%" }}>{name}</b>
             </span>
           )}
-          {logo && <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: ".14em", textTransform: "uppercase", color: "#475569" }}>{name}</span>}
-          <span style={{ marginTop: 8, padding: "6px 8px", borderRadius: 6, background: "#F1F5F9", fontSize: 12, fontWeight: 650, borderLeft: `3px solid ${accent}` }}>{t("nav.dashboard")}</span>
+          {logo && <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: ".14em", textTransform: "uppercase", color: "#4A5470" }}>{name}</span>}
+          <span style={{ marginTop: 8, padding: "6px 8px", borderRadius: 6, background: "#EEF0F7", fontSize: 12, fontWeight: 650, borderLeft: `3px solid ${accent}` }}>{t("nav.dashboard")}</span>
           <span style={{ padding: "6px 8px", fontSize: 12 }}>{t("nav.trace")}</span>
         </div>
         <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>

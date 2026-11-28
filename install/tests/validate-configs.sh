@@ -145,9 +145,10 @@ render "$TPL/mailfilterctl.wrapper" /usr/local/sbin/mailfilterctl 0755
 check "mailfilterctl wrapper" sh -n /usr/local/sbin/mailfilterctl
 install -m 0440 "$TPL/sudoers-mailfilterctl" /tmp/sudoers-mailfilterctl
 check "sudoers rule" visudo -cf /tmp/sudoers-mailfilterctl
-install -m 0644 "$TPL"/systemd/mailfilter-backup.* /etc/systemd/system/
+install -m 0644 "$TPL"/systemd/mailfilter-backup.* "$TPL"/systemd/mailfilter-tasks.* /etc/systemd/system/
 printf '#!/bin/sh\n' >/usr/local/sbin/mailfilterctl; chmod 0755 /usr/local/sbin/mailfilterctl
-check "systemd units" systemd-analyze verify /etc/systemd/system/mailfilter-backup.service /etc/systemd/system/mailfilter-backup.timer
+check "systemd units" systemd-analyze verify /etc/systemd/system/mailfilter-backup.service /etc/systemd/system/mailfilter-backup.timer \
+  /etc/systemd/system/mailfilter-tasks.service /etc/systemd/system/mailfilter-tasks.timer
 # SNMP: the snmpd.conf that System > SNMP writes, run by Debian 13's snmpd as its own user
 # shellcheck disable=SC2317,SC2329  # called through check()
 snmp_works() {

@@ -11,7 +11,7 @@ def test_defaults_are_the_house_style(client):
     r = client.get("/api/branding")
     assert r.status_code == 200
     b = r.json()
-    assert (b["name"], b["accent"], b["primary"]) == ("Mailfilter", "#2563EB", "#1E293B")
+    assert (b["name"], b["accent"], b["primary"]) == ("Mailfilter", "#4F46E5", "#0B1020")
     assert b["logo"] is None and b["custom"] is False
 
 
@@ -52,7 +52,7 @@ def test_branding_in_mails_and_link_pages(admin):
     _, _, html = digest.render(rep, "en", brand=branding.current())
     assert "Acme Mail" in html and "#00AA88" in html
     # White header gets dark text
-    assert "background:#FFFFFF;color:#0F172A" in html
+    assert "background:#FFFFFF;color:#0B1020" in html
 
     page = links.page("en", "warn", url="https://example.com").body.decode()
     assert "Acme Mail" in page and "Powered by <b>RHIS</b>" in page and "--koraal:#00AA88" in page
@@ -71,4 +71,4 @@ def test_bare_install_has_no_rhis_branding_except_the_mark(client):
     assert "Mailfilter" in page and "#FF6B57" not in page.replace(branding.RHIS_ICON, "")
     assert page.count("RHIS") == page.count(branding.POWERED_BY_HTML) * branding.POWERED_BY_HTML.count("RHIS")
     _, _, html = digest.render(digest.Report("a@klant.nl"), "en")
-    assert "#FF6B57" not in html and "#2563EB" in html
+    assert "#FF6B57" not in html and "#4F46E5" in html
