@@ -19,7 +19,7 @@ from .. import __version__, ctl
 from ..audit import audit
 from ..deps import COOKIE, DB, AdminUser, CurrentUser
 from ..models import AuthSession, User
-from ..security import MIN_PASSWORD_LENGTH, hash_password, token_hash
+from ..security import MIN_PASSWORD_LENGTH, hash_password, token_hash, verify_password
 from ..settings import ETC, get_settings
 
 
@@ -128,6 +128,9 @@ class WebAccessIn(BaseModel):
     url: str = ""
     trusted_proxies: list[str] = []
     web_from: list[str] = []
+    # Listen addresses: "" = every address of that IP version, "none" = not at all
+    listen_v4: str = Field(default="", max_length=64)
+    listen_v6: str = Field(default="", max_length=64)
 
 
 @router.get("/web")
@@ -145,40 +148,71 @@ def set_web_access(body: WebAccessIn, request: Request, db: DB, user: AdminUser)
     return job
 
 
-# ---- first-time setup wizard (Proxmox template: only admin, password and port were asked) ----
-class SetupServerIn(BaseModel):
+# ---- first-time setup wizard (on port 8080 after a fresh install or the Proxmox template) ----
+DEFAULT_PASSWORD = "Mailfilter"  # the first login is admin / Mailfilter; the wizard replaces it
+
+
+class SetupAccountIn(BaseModel):
+    # A plain user name (admin) or an e-mail address
+    username: str = Field(min_length=2, max_length=320, pattern=r"^[A-Za-z0-9._+@-]+$")
+    # Where password reset links and alerts go
+    contact_email: str = Field(max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    new_password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=500)
+
+
+class SetupWebIn(BaseModel):
+    mode: Literal["public", "internal", "proxy", "http"]
+    port: int | None = Field(default=None, ge=1, le=65535)
+    listen_v4: str = Field(default="", max_length=64)
+    listen_v6: str = Field(default="", max_length=64)
+    trusted_proxies: list[str] = Field(default_factory=list, max_length=50)
+    url: str = Field(default="", max_length=500)
+    web_from: list[str] = Field(default_factory=list, max_length=50)
+
+
+class SetupInstallIn(BaseModel):
     hostname: str = Field(min_length=4, max_length=253)
     admin_email: str = Field(max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-    # The template's first boot makes the login "admin" with a password shown on the console;
-    # the wizard turns it into the admin's own e-mail address and password.
-    new_password: str | None = Field(default=None, min_length=MIN_PASSWORD_LENGTH, max_length=500)
+    web: SetupWebIn
 
 
 @router.get("/setup")
-def setup_state(_: AdminUser) -> dict[str, Any]:
-    return ctl.call("setup", "show")
+def setup_state(user: AdminUser) -> dict[str, Any]:
+    out = ctl.call("setup", "show")
+    # The first password is still in use: the wizard's first step replaces it.
+    out["default_password"] = verify_password(user.password_hash, DEFAULT_PASSWORD)
+    return out
 
 
-@router.put("/setup/server")
-def setup_server(body: SetupServerIn, request: Request, db: DB, user: AdminUser) -> dict[str, Any]:
-    """Re-runs the installer with the real server name as a job (Postfix, Caddy, DNS hints).
-
-    The e-mail address also becomes the admin's login, and a new password replaces the
-    one that the console showed."""
-    email = body.admin_email.strip().lower()
-    taken = db.execute(select(User).where(func.lower(User.email) == email, User.id != user.id)).scalar_one_or_none()
+@router.put("/setup/account")
+def setup_account(body: SetupAccountIn, request: Request, db: DB, user: AdminUser) -> dict[str, Any]:
+    """The admin's own login name, e-mail address (password resets) and password."""
+    if body.new_password == DEFAULT_PASSWORD:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "choose_new_password")
+    login = body.username.strip().lower()
+    taken = db.execute(select(User).where(func.lower(User.email) == login, User.id != user.id)).scalar_one_or_none()
     if taken:
         raise HTTPException(status.HTTP_409_CONFLICT, "email_exists")
-    job = ctl.call("setup", "server", "--stdin", input=body.model_dump_json(exclude={"new_password"}))
-    if user.email != email:
-        audit(db, request, user, "user_updated", email, previous=user.email, via="setup")
-        user.email = email
-    if body.new_password:
-        user.password_hash = hash_password(body.new_password)
-        keep = token_hash(request.cookies.get(COOKIE, ""))
-        db.execute(delete(AuthSession).where(AuthSession.user_id == user.id, AuthSession.token_hash != keep))
-        audit(db, request, user, "password_changed", email, via="setup")
-    audit(db, request, user, "system.setup_server", body.hostname, job=job.get("id"), admin_email=body.admin_email)
+    if user.email != login:
+        audit(db, request, user, "user_updated", login, previous=user.email, via="setup")
+        user.email = login
+    user.contact_email = body.contact_email.strip().lower()
+    user.password_hash = hash_password(body.new_password)
+    keep = token_hash(request.cookies.get(COOKIE, ""))
+    db.execute(delete(AuthSession).where(AuthSession.user_id == user.id, AuthSession.token_hash != keep))
+    audit(db, request, user, "password_changed", login, via="setup")
+    db.commit()
+    return {"username": user.email, "contact_email": user.contact_email}
+
+
+@router.put("/setup/install")
+def setup_install(body: SetupInstallIn, request: Request, db: DB, user: AdminUser) -> dict[str, Any]:
+    """Installs the mail services with the chosen server name and web access, as a job
+    with live steps and log. Port 8080 keeps answering until the wizard is finished."""
+    if verify_password(user.password_hash, DEFAULT_PASSWORD):
+        raise HTTPException(status.HTTP_409_CONFLICT, "change_password_first")
+    job = ctl.call("setup", "install", "--stdin", input=body.model_dump_json(), timeout=60)
+    audit(db, request, user, "system.setup_install", body.hostname, job=job.get("id"), web_mode=body.web.mode)
     db.commit()
     return job
 
@@ -193,7 +227,7 @@ def setup_finish(request: Request, db: DB, user: AdminUser) -> dict[str, Any]:
         time.sleep(0.5)
         job = ctl.call("job", "status", job["id"])
     if job.get("state") != "done":
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, job.get("message") or "setup finish failed")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, job.get("message") or "setup finish failed")
     out = ctl.call("setup", "show")
     audit(db, request, user, "system.setup_finished", "")
     db.commit()

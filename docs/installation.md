@@ -29,18 +29,27 @@ git clone -b main https://github.com/rhisijmuiden/mailfilter.git /opt/mailfilter
 
 Use `-b test` instead of `-b main` for a test server: it follows the test channel, where every change lands first. You can switch channel later from the web interface.
 
-The installer asks four things:
+The installer asks nothing. In a few minutes it installs the software, the database and the web interface, and opens the **setup wizard** in your browser:
 
-1. **Host name** of this server, for example `mailfilter01.example.nl`.
-2. **Admin e-mail address**: your login for the web interface; alerts and Let's Encrypt notices go there.
-3. **First domain** to filter (optional, you can add domains later in the web interface) and the mail server that receives its clean mail.
-4. **How the web interface is reached** (see below).
+```
+http://<server address>:8080/      user name  admin      password  Mailfilter
+```
 
-It then installs and configures everything, which takes about 10 to 15 minutes. At the end it checks itself: every service and timer, and the DNS of the host name (A and AAAA records and the PTR of each address, compared as IP addresses). You can follow along on screen; the full log is in `/var/log/mailfilter-install.log`.
+The mail services stay off until the wizard has set them up. In the wizard you:
+
+1. choose **your own user name and password** (and the e-mail address for a forgotten password);
+2. turn on **two-factor login** if you like (recommended when the server is directly on the internet);
+3. give the **server name** and the address for alerts;
+4. choose **network & web access**: directly on the internet (Let's Encrypt), behind a firewall, behind a reverse proxy or plain HTTP, the IPv4 and IPv6 address it listens on, and the port;
+5. press **Install**: every step gets a status dot (running, done, warning, failed) and the live log shows what happens, package by package. This takes about 10 to 15 minutes;
+6. then, still in the wizard: **modules**, **domains**, **relay access**, **e-mail sending** and **backups**;
+7. **Finish setup** closes port 8080; from then on you use the address chosen in step 4.
+
+At the end the install checks itself: every service and timer, and the DNS of the host name (A and AAAA records and the PTR of each address, compared as IP addresses). The full log is in `/var/log/mailfilter-install.log`.
 
 ### Options
 
-Everything can be given on the command line, for example to install without questions:
+Everything can also be given on the command line: then the installer sets up everything at once, without the wizard. For example:
 
 ```bash
 /opt/mailfilter/install/install.sh --non-interactive \
@@ -63,14 +72,17 @@ Everything can be given on the command line, for example to install without ques
 | `--trusted-proxy CIDR` | Address of the reverse proxy (`proxy`). Repeatable |
 | `--web-url URL` | Address users open on the reverse proxy (`proxy`), default `https://<host name>` |
 | `--web-port PORT` | HTTPS port for `internal` (default 443; port 80 redirects to it), HTTP port for `proxy` (default 8080) or `http` (default 80) |
-| `--admin-login NAME` | Login of the first web admin, if it should differ from `--admin-email` |
+| `--web-listen-v4 ADDR`, `--web-listen-v6 ADDR` | The address the web interface listens on per IP version: an address, `all` (default) or `none` |
+| `--admin-login NAME` | User name of the first web admin (default `admin`) |
+| `--admin-password-stdin` | Read the first admin's password from stdin |
+| `--setup` | Only the first part (software and the setup wizard on port 8080); the default without options |
 | `--web-from CIDR` | Only allow the web interface from here (`internal`, `http`). Repeatable |
 | `--web-cert FILE`, `--web-key FILE` | Own certificate and key (PEM) for `internal` instead of the self-made one |
 | `--skip-certificate` | Do not request a Let's Encrypt certificate yet (DNS not ready) |
 | `--non-interactive` | Never ask; stop when a required value is missing |
 | `--reconfigure` | Re-apply everything with the settings of the previous install, without questions |
 
-Running the installer again is safe: it re-applies the configuration and keeps keys, passwords, lists and the database.
+Running the installer again is safe: without options on a set-up server it re-applies the configuration and keeps keys, passwords, lists and the database.
 
 ### Web interface: on the internet, in a DMZ or behind a proxy
 
@@ -88,7 +100,7 @@ install.sh --web-mode internal --web-from 192.168.10.0/24
 install.sh --web-mode proxy --trusted-proxy 10.0.0.5 --web-url https://mail.example.nl
 ```
 
-Mail filtering is the same in every mode; port 25 must still reach the server. You can switch later under **System › Web access**. Locked out? On the server: `sudo /opt/mailfilter/install/web-access.sh --mode public` (or another mode).
+Mail filtering is the same in every mode; port 25 must still reach the server. You can switch later under **System › Network & web access**, where you also set the IPv4 and IPv6 listen address and the port. Locked out? On the server: `sudo /opt/mailfilter/install/web-access.sh --mode public` (or another mode).
 
 ### What gets installed
 
@@ -109,20 +121,23 @@ Mail filtering is the same in every mode; port 25 must still reach the server. Y
 
 Open from the internet: **25** (mail in), the web interface (**80** and **443** in `public` and `internal` mode, or the `--web-port` from the proxy or `--web-from` networks), **465** and **587** (relay), your extra relay ports, **22** (SSH, or only from `--ssh-from`), and **993** only while a Mailtrap mailbox allows IMAP. Everything else is closed.
 
-## 3. First login
+## 3. First login and passwords
 
-At the end the installer prints:
+The wizard starts with the login **admin** / **Mailfilter** and asks for your own user name and password first. Then:
 
-- the **DNS records** to add (A, AAAA, PTR, SPF and DKIM for your first domain, and the MX for later);
-- the **web interface login**: your admin e-mail address and a generated password. The password is also in `/etc/mailfilter/initial-admin-password`.
+1. Click **Info** (at the bottom of the left menu) to check the version and that the channel is the one you want.
+2. Two-factor login skipped in the wizard? Set it up any time under **My account › Two-factor login**.
 
-Open `https://<host name>/` and log in. Then straight away:
+**Forgot your password?** Use **Forgot your password?** on the login page: a link goes to your e-mail address (it works for one hour, once). On the server, as root:
 
-1. **My account** (click your initials at the top right): change the password and choose your language (English or Nederlands). Delete `/etc/mailfilter/initial-admin-password` on the server.
-2. **My account › Two-factor login**: set it up with an authenticator app and store the recovery codes.
-3. Click **Info** (at the bottom of the left menu) to check the version and that the channel is the one you want.
-
-Lost the password? On the server: `/var/lib/mailfilter/venv/bin/mailfilter-admin set-password you@example.nl` prints a new one.
+```bash
+mailfilter reset-password            # the first admin; asks for the new password
+mailfilter reset-password reinder    # a specific login
+mailfilter reset-password --generate # prints a new random password
+mailfilter reset-2fa reinder         # lost phone and recovery codes
+mailfilter users                     # all logins
+mailfilter status                    # version and services
+```
 
 ## 4. Set up the basics
 

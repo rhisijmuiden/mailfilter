@@ -137,12 +137,39 @@ web_firewall_rules
 echo "$WEB_RULES" >/tmp/web-rules.internal8443
 check "firewall opens 8443" grep -q "80, 8443" /tmp/web-rules.internal8443
 check "internal mode does not use Let's Encrypt" bash -c '! grep -q letsencrypt /tmp/Caddyfile.internal && grep -q "issuer internal" /tmp/Caddyfile.internal'
+# Own listen addresses per IP version, plus the setup wizard's port 8080 while it is open
+WEB_MODE=internal; WEB_PORT=8443; WEB_URL=""; WEB_LISTEN_V4=203.0.113.25; WEB_LISTEN_V6=all
+web_defaults; touch /etc/mailfilter/setup-wizard-pending; web_caddyfile_vars
+render "$TPL/caddy/Caddyfile" /tmp/Caddyfile.listen
+check "caddy validate (listen addresses + setup port)" caddy validate --config /tmp/Caddyfile.listen --adapter caddyfile
+check "binds the IPv4 address and every IPv6 address" grep -qF 'bind tcp4/203.0.113.25 tcp6/[::]' /tmp/Caddyfile.listen
+check "setup wizard on 8080 while it is open" grep -q '^http://:8080 {' /tmp/Caddyfile.listen
+web_firewall_rules; echo "$WEB_RULES" >/tmp/web-rules.listen
+check "firewall opens 8080 while the wizard is open" grep -q 'dport { 8080 }' /tmp/web-rules.listen
+WEB_LISTEN_V4=none; WEB_LISTEN_V6=2001:db8::25; web_defaults; web_caddyfile_vars
+render "$TPL/caddy/Caddyfile" /tmp/Caddyfile.listen6
+check "caddy validate (IPv6 only)" caddy validate --config /tmp/Caddyfile.listen6 --adapter caddyfile
+check "binds only the IPv6 address" grep -qF $'\tbind tcp6/[2001:db8::25]' /tmp/Caddyfile.listen6
+# Directly on the internet before Let's Encrypt worked (setup wizard still open)
+mv /etc/letsencrypt/live/$HOSTNAME /etc/letsencrypt/live/$HOSTNAME.off
+WEB_MODE=public; WEB_PORT=""; WEB_LISTEN_V4=""; WEB_LISTEN_V6=""; web_defaults; web_caddyfile_vars
+render "$TPL/caddy/Caddyfile" /tmp/Caddyfile.nocert
+check "caddy validate (public, no certificate yet)" caddy validate --config /tmp/Caddyfile.nocert --adapter caddyfile
+check "setup wizard stays reachable without a certificate" grep -q '^http://:8080 {' /tmp/Caddyfile.nocert
+mv /etc/letsencrypt/live/$HOSTNAME.off /etc/letsencrypt/live/$HOSTNAME
+rm -f /etc/mailfilter/setup-wizard-pending
+WEB_MODE=http; WEB_PORT=8080; web_defaults; touch /etc/mailfilter/setup-wizard-pending; web_caddyfile_vars
+check "no second 8080 site when the web interface itself is on 8080" test "$(grep -c '^http://:8080 {' <<<"$WEB_SITES")" = 1
+rm -f /etc/mailfilter/setup-wizard-pending
 render "$TPL/caddy/Caddyfile.acme" /tmp/Caddyfile.acme
 check "caddy validate (acme)" caddy validate --config /tmp/Caddyfile.acme --adapter caddyfile
 
 MF_SRC=/opt/mailfilter
 render "$TPL/mailfilterctl.wrapper" /usr/local/sbin/mailfilterctl 0755
 check "mailfilterctl wrapper" sh -n /usr/local/sbin/mailfilterctl
+MF_VENV=/var/lib/mailfilter/venv
+render "$TPL/mailfilter.cmd" /usr/local/sbin/mailfilter 0755
+check "mailfilter admin command" bash -n /usr/local/sbin/mailfilter
 install -m 0440 "$TPL/sudoers-mailfilterctl" /tmp/sudoers-mailfilterctl
 check "sudoers rule" visudo -cf /tmp/sudoers-mailfilterctl
 install -m 0644 "$TPL"/systemd/mailfilter-backup.* /etc/systemd/system/

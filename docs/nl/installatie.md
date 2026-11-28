@@ -29,18 +29,27 @@ git clone -b main https://github.com/rhisijmuiden/mailfilter.git /opt/mailfilter
 
 Gebruik `-b test` in plaats van `-b main` voor een testserver: die volgt het testkanaal, waar elke wijziging als eerste komt. Je kunt later in de webinterface van kanaal wisselen.
 
-De installer vraagt vier dingen:
+De installer vraagt niets. In een paar minuten installeert hij de software, de database en de webinterface, en opent hij de **installatiewizard** in je browser:
 
-1. **Hostnaam** van deze server, bijvoorbeeld `mailfilter01.voorbeeld.nl`.
-2. **E-mailadres van de beheerder**: je login voor de webinterface; meldingen en berichten van Let's Encrypt gaan hierheen.
-3. **Eerste domein** om te filteren (optioneel, je kunt domeinen later in de webinterface toevoegen) en de mailserver die de schone mail ontvangt.
-4. **Hoe de webinterface bereikbaar is** (zie hieronder).
+```
+http://<adres van de server>:8080/      gebruikersnaam  admin      wachtwoord  Mailfilter
+```
 
-Daarna installeert en configureert hij alles; dat duurt ongeveer 10 tot 15 minuten. Je kunt meekijken op het scherm; het volledige log staat in `/var/log/mailfilter-install.log`.
+De maildiensten blijven uit tot de wizard ze heeft ingericht. In de wizard:
+
+1. kies je **je eigen gebruikersnaam en wachtwoord** (en het e-mailadres voor een vergeten wachtwoord);
+2. zet je eventueel **tweestapsaanmelding** aan (aanbevolen als de server direct aan internet hangt);
+3. geef je de **servernaam** en het adres voor meldingen;
+4. kies je **netwerk & webtoegang**: direct aan internet (Let's Encrypt), achter een firewall, achter een reverse proxy of gewoon HTTP, het IPv4- en IPv6-adres waarop hij luistert, en de poort;
+5. druk je op **Installeren**: elke stap krijgt een statusbolletje (bezig, klaar, waarschuwing, mislukt) en het live log laat zien wat er gebeurt, pakket voor pakket. Dit duurt ongeveer 10 tot 15 minuten;
+6. daarna, nog steeds in de wizard: **modules**, **domeinen**, **relaytoegang**, **e-mail versturen** en **back-ups**;
+7. **Instellen afronden** sluit poort 8080; vanaf dan gebruik je het adres uit stap 4.
+
+Aan het eind controleert de installatie zichzelf: elke dienst en timer, en de DNS van de hostnaam (A- en AAAA-records en de PTR van elk adres, vergeleken als IP-adres). Het volledige log staat in `/var/log/mailfilter-install.log`.
 
 ### Opties
 
-Alles kan ook op de opdrachtregel worden meegegeven, bijvoorbeeld om zonder vragen te installeren:
+Alles kan ook op de opdrachtregel worden meegegeven: dan richt de installer alles in één keer in, zonder wizard. Bijvoorbeeld:
 
 ```bash
 /opt/mailfilter/install/install.sh --non-interactive \
@@ -63,14 +72,17 @@ Alles kan ook op de opdrachtregel worden meegegeven, bijvoorbeeld om zonder vrag
 | `--trusted-proxy CIDR` | Adres van de reverse proxy (`proxy`). Herhaalbaar |
 | `--web-url URL` | Adres dat gebruikers openen op de reverse proxy (`proxy`), standaard `https://<hostnaam>` |
 | `--web-port POORT` | HTTPS-poort voor `internal` (standaard 443; poort 80 stuurt erheen door), HTTP-poort voor `proxy` (standaard 8080) of `http` (standaard 80) |
-| `--admin-login NAAM` | Login van de eerste webbeheerder, als die moet afwijken van `--admin-email` |
+| `--web-listen-v4 ADRES`, `--web-listen-v6 ADRES` | Het adres waarop de webinterface luistert per IP-versie: een adres, `all` (standaard) of `none` |
+| `--admin-login NAAM` | Gebruikersnaam van de eerste webbeheerder (standaard `admin`) |
+| `--admin-password-stdin` | Het wachtwoord van de eerste beheerder van stdin lezen |
+| `--setup` | Alleen het eerste deel (software en de installatiewizard op poort 8080); de standaard zonder opties |
 | `--web-from CIDR` | Webinterface alleen bereikbaar vanaf hier (`internal`, `http`). Herhaalbaar |
 | `--web-cert BESTAND`, `--web-key BESTAND` | Eigen certificaat en sleutel (PEM) voor `internal` in plaats van het zelfgemaakte |
 | `--skip-certificate` | Nog geen Let's Encrypt-certificaat aanvragen (DNS nog niet klaar) |
 | `--non-interactive` | Nooit vragen; stoppen als een verplichte waarde ontbreekt |
 | `--reconfigure` | Alles opnieuw toepassen met de instellingen van de vorige installatie, zonder vragen |
 
-De installer opnieuw draaien is veilig: hij past de configuratie opnieuw toe en houdt sleutels, wachtwoorden, lijsten en de database.
+De installer opnieuw draaien is veilig: zonder opties op een ingerichte server past hij de configuratie opnieuw toe en houdt sleutels, wachtwoorden, lijsten en de database.
 
 ### Webinterface: op internet, in een DMZ of achter een proxy
 
@@ -88,7 +100,7 @@ install.sh --web-mode internal --web-from 192.168.10.0/24
 install.sh --web-mode proxy --trusted-proxy 10.0.0.5 --web-url https://mail.voorbeeld.nl
 ```
 
-Het filteren van mail is in elke modus gelijk; poort 25 moet de server nog steeds bereiken. Je kunt later omschakelen onder **Systeem › Webtoegang**. Buitengesloten? Op de server: `sudo /opt/mailfilter/install/web-access.sh --mode public` (of een andere modus).
+Het filteren van mail is in elke modus gelijk; poort 25 moet de server nog steeds bereiken. Je kunt later omschakelen onder **Systeem › Netwerk & webtoegang**, waar je ook het IPv4- en IPv6-luisteradres en de poort instelt. Buitengesloten? Op de server: `sudo /opt/mailfilter/install/web-access.sh --mode public` (of een andere modus).
 
 ### Wat er geïnstalleerd wordt
 
@@ -109,20 +121,23 @@ Het filteren van mail is in elke modus gelijk; poort 25 moet de server nog steed
 
 Open vanaf het internet: **25** (mail in), de webinterface (**80** en **443** in modus `public` en `internal`, of de `--web-port` vanaf de proxy of de `--web-from`-netwerken), **465** en **587** (relay), je extra relaypoorten, **22** (SSH, of alleen vanaf `--ssh-from`) en **993** alleen zolang een Mailtrap-mailbox IMAP toestaat. Al het andere is dicht.
 
-## 3. Eerste keer inloggen
+## 3. Eerste keer inloggen en wachtwoorden
 
-Aan het eind toont de installer:
+De wizard begint met de login **admin** / **Mailfilter** en vraagt als eerste om je eigen gebruikersnaam en wachtwoord. Daarna:
 
-- de **DNS-records** die je moet toevoegen (A, AAAA, PTR, SPF en DKIM voor je eerste domein, en de MX voor later);
-- de **login voor de webinterface**: je e-mailadres als beheerder en een gegenereerd wachtwoord. Het wachtwoord staat ook in `/etc/mailfilter/initial-admin-password`.
+1. Klik op **Info** (onderaan het linkermenu) om de versie te controleren en of het kanaal klopt.
+2. Tweestapsaanmelding overgeslagen in de wizard? Zet het altijd later aan onder **Mijn account › Tweestapsaanmelding**.
 
-Open `https://<hostnaam>/` en log in. Daarna direct:
+**Wachtwoord vergeten?** Gebruik **Wachtwoord vergeten?** op de inlogpagina: er gaat een link naar je e-mailadres (een uur geldig, één keer). Op de server, als root:
 
-1. **Mijn account** (klik rechtsboven op je initialen): wachtwoord wijzigen en je taal kiezen (English of Nederlands). Verwijder `/etc/mailfilter/initial-admin-password` op de server.
-2. **Mijn account › Tweestapsverificatie**: instellen met een authenticator-app en de herstelcodes bewaren.
-3. Klik op **Info** (onderaan het linkermenu) om de versie te controleren en of het kanaal het juiste is.
-
-Wachtwoord kwijt? Op de server: `/var/lib/mailfilter/venv/bin/mailfilter-admin set-password jij@voorbeeld.nl` geeft een nieuw wachtwoord.
+```bash
+mailfilter reset-password            # de eerste beheerder; vraagt om het nieuwe wachtwoord
+mailfilter reset-password reinder    # een bepaalde login
+mailfilter reset-password --generate # geeft een nieuw willekeurig wachtwoord
+mailfilter reset-2fa reinder         # telefoon en herstelcodes kwijt
+mailfilter users                     # alle logins
+mailfilter status                    # versie en diensten
+```
 
 ## 4. De basis instellen
 

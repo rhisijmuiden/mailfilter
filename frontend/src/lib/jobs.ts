@@ -2,10 +2,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 
-export type JobStep = { at: string; text: string; key?: string | null; params?: Record<string, string> };
+export type JobStep = {
+  at: string; text: string; key?: string | null; params?: Record<string, string>;
+  detail?: string; warnings?: string[];  // what the step just did, and its warnings (setup install)
+};
 export type Job = {
   id: string;
-  kind: "update" | "backup" | "restore" | "remote_sync";
+  kind: "update" | "backup" | "restore" | "remote_sync" | "web" | "setup" | "setup_install" | "setup_finish";
   state: "queued" | "running" | "done" | "failed";
   created: string;
   started: string | null;

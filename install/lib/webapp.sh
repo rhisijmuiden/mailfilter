@@ -103,13 +103,21 @@ install_webapp() {
   if [[ ${IMAGE:-0} == 1 ]]; then
     info "No admin account in an image: the first boot makes one."
   elif ! "$MF_VENV/bin/mailfilter-admin" has-users; then
-    local pw
-    pw=$("$MF_VENV/bin/mailfilter-admin" create-admin "${ADMIN_LOGIN:-$ADMIN_EMAIL}" --name Admin)
+    local pw login=${ADMIN_LOGIN:-admin}
+    # The setup (--setup) starts with a known password (admin / Mailfilter) that the wizard
+    # replaces; a full install without the wizard gets a random one.
+    if [[ -n ${ADMIN_PASSWORD:-} ]]; then
+      printf '%s\n' "$ADMIN_PASSWORD" | "$MF_VENV/bin/mailfilter-admin" create-admin "$login" --name Admin \
+        --contact-email "$ADMIN_EMAIL" --password-stdin >>"$MF_LOG" 2>&1 || die "Could not create the admin account"
+      pw=$ADMIN_PASSWORD
+    else
+      pw=$("$MF_VENV/bin/mailfilter-admin" create-admin "$login" --name Admin --contact-email "$ADMIN_EMAIL")
+    fi
     install -m 0600 /dev/null "$MF_ETC/initial-admin-password"
     printf '%s\n' "$pw" >"$MF_ETC/initial-admin-password"
-    printf '%s\n' "${ADMIN_LOGIN:-$ADMIN_EMAIL}" >"$MF_ETC/initial-admin-login"
+    printf '%s\n' "$login" >"$MF_ETC/initial-admin-login"
     WEB_ADMIN_PASSWORD=$pw
-    ok "Admin account ${ADMIN_LOGIN:-$ADMIN_EMAIL} created"
+    ok "Admin account $login created"
   fi
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     if curl -fsS http://127.0.0.1:8000/api/health >/dev/null 2>&1; then ok "Web app running"; return; fi

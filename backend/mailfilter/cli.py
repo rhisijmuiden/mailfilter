@@ -1,9 +1,10 @@
 """mailfilter-admin: command line tasks for the installer and for emergencies.
 
   mailfilter-admin migrate                     bring the database schema up to date
-  mailfilter-admin create-admin EMAIL          create an admin (prints a generated password)
-  mailfilter-admin set-password EMAIL          set a new generated password
-  mailfilter-admin reset-2fa EMAIL             turn off two-factor login (lost phone and codes)
+  mailfilter-admin create-admin LOGIN          create an admin (prints a generated password)
+  mailfilter-admin set-password LOGIN          set a new generated password (or --password-stdin)
+  mailfilter-admin reset-2fa LOGIN             turn off two-factor login (lost phone and codes)
+  mailfilter-admin list-users [--admins]       logins, roles and last login
   mailfilter-admin has-users                   exit 0 when at least one user exists
   mailfilter-admin abuse-scan                  pause senders that suddenly send spam (run by a timer)
   mailfilter-admin notify-check                send alerts by e-mail, Telegram and webhook (run by a timer)
@@ -87,6 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("email")
     c.add_argument("--name", default="Admin")
     c.add_argument("--language", choices=["en", "nl"], default="en")
+    c.add_argument("--contact-email", default="", help="where password reset links go (login without @)")
     c.add_argument("--password-stdin", action="store_true", help="read the password from stdin instead of generating one")
     s = sub.add_parser("set-password")
     s.add_argument("email")
@@ -94,6 +96,8 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("reset-2fa")
     r.add_argument("email")
     sub.add_parser("has-users")
+    lu = sub.add_parser("list-users")
+    lu.add_argument("--admins", action="store_true", help="only admins")
     sub.add_parser("abuse-scan")
     sub.add_parser("notify-check")
     sub.add_parser("write-lists")
@@ -233,6 +237,15 @@ def main(argv: list[str] | None = None) -> int:
             for f in res.failed:
                 print(f"  {f}", file=sys.stderr)
             return 1 if res.failed else 0
+        if args.cmd == "list-users":
+            q = select(User).order_by(User.role, User.email)
+            if args.admins:
+                q = q.where(User.role == "admin")
+            for u in db.execute(q).scalars():
+                last = u.last_login_at.strftime("%Y-%m-%d %H:%M") if u.last_login_at else "never"
+                state = "" if u.is_active else "  (disabled)"
+                print(f"{u.email:<40} {u.role:<9} last login {last}{state}")
+            return 0
         email = args.email.strip().lower()
         user = db.execute(select(User).where(func.lower(User.email) == email)).scalar_one_or_none()
         if args.cmd == "reset-2fa":
@@ -261,12 +274,21 @@ def main(argv: list[str] | None = None) -> int:
             if user:
                 print(f"User {email} already exists", file=sys.stderr)
                 return 1
-            db.add(User(email=email, name=args.name, role="admin", language=args.language, password_hash=hash_password(password)))
+            contact = args.contact_email.strip().lower()
+            contact = contact if "@" in contact and not contact.endswith(".localdomain") else None
+            db.add(User(email=email, name=args.name, role="admin", language=args.language, contact_email=contact,
+                        password_hash=hash_password(password)))
         else:
             if not user:
                 print(f"No user {email}", file=sys.stderr)
                 return 1
             user.password_hash = hash_password(password)
+            from .audit import audit
+            from .models import AuthSession
+
+            # Every session of this user ends: whoever had the old password is logged out.
+            db.query(AuthSession).filter(AuthSession.user_id == user.id).delete()
+            audit(db, None, None, "password_changed", user.email, via="cli")
         db.commit()
         if not args.password_stdin:
             print(password)

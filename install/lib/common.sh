@@ -12,17 +12,30 @@ else
 fi
 
 STEP_NO=0
-step() { STEP_NO=$((STEP_NO + 1)); printf '\n%s[%02d]%s %s%s%s\n' "$C_ACC" "$STEP_NO" "$C_RESET" "$C_BOLD" "$*" "$C_RESET"; log "STEP $STEP_NO: $*"; }
-info() { printf '     %s\n' "$*"; log "INFO: $*"; }
-ok()   { printf '     %s✓%s %s\n' "$C_OK" "$C_RESET" "$*"; log "OK: $*"; }
-warn() { printf '     %s!%s %s\n' "$C_WARN" "$C_RESET" "$*" >&2; log "WARN: $*"; }
-die()  { printf '\n%s✗ %s%s\n' "$C_ERR" "$*" "$C_RESET" >&2; log "FATAL: $*"; exit 1; }
+# MF_PROGRESS=1 (the setup in the web interface): every line gets a marker the job runner reads,
+# and the output of commands is shown as well, so the web page can show a live log.
+if [[ ${MF_PROGRESS:-0} == 1 ]]; then
+  step() { STEP_NO=$((STEP_NO + 1)); printf '@@STEP@@ %s\n' "$*"; log "STEP $STEP_NO: $*"; }
+  info() { printf '@@INFO@@ %s\n' "$*"; log "INFO: $*"; }
+  ok()   { printf '@@OK@@ %s\n' "$*"; log "OK: $*"; }
+  warn() { printf '@@WARN@@ %s\n' "$*"; log "WARN: $*"; }
+  die()  { printf '@@FAIL@@ %s\n' "$*"; log "FATAL: $*"; exit 1; }
+else
+  step() { STEP_NO=$((STEP_NO + 1)); printf '\n%s[%02d]%s %s%s%s\n' "$C_ACC" "$STEP_NO" "$C_RESET" "$C_BOLD" "$*" "$C_RESET"; log "STEP $STEP_NO: $*"; }
+  info() { printf '     %s\n' "$*"; log "INFO: $*"; }
+  ok()   { printf '     %s✓%s %s\n' "$C_OK" "$C_RESET" "$*"; log "OK: $*"; }
+  warn() { printf '     %s!%s %s\n' "$C_WARN" "$C_RESET" "$*" >&2; log "WARN: $*"; }
+  die()  { printf '\n%s✗ %s%s\n' "$C_ERR" "$*" "$C_RESET" >&2; log "FATAL: $*"; exit 1; }
+fi
 log()  { printf '%s %s\n' "$(date -Is)" "$*" >>"$MF_LOG" 2>/dev/null || true; }
 
 # run CMD...: runs a command, sends its output to the install log, dies with a hint on failure.
 run() {
   log "RUN: $*"
-  if ! "$@" >>"$MF_LOG" 2>&1; then
+  if [[ ${MF_PROGRESS:-0} == 1 ]]; then
+    printf '$ %s\n' "$*"
+    if ! "$@" 2>&1 | tee -a "$MF_LOG"; then die "Command failed: $* (see $MF_LOG)"; fi
+  elif ! "$@" >>"$MF_LOG" 2>&1; then
     die "Command failed: $* (see $MF_LOG)"
   fi
 }

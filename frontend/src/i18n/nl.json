@@ -4,7 +4,7 @@
     "skip": "Naar inhoud"
   },
   "branding": {"title": "Huisstijl", "sub": "Geef deze Mailfilter je eigen naam, kleuren en logo. Gebruikers zien dit in de webapp, op de inlogpagina en in de mails die Mailfilter verstuurt.", "identity": "Naam en kleuren", "name": "Productnaam", "name_hint": "Staat in het menu, op de inlogpagina, in het browsertabblad en in rapporten.", "accent": "Accentkleur", "accent_hint": "Hoofdknoppen, het actieve menu-item en accenten.", "primary": "Donkere kleur", "primary_hint": "Donkere vlakken, zoals de kop van rapportmails en meldingen.", "house_colors": "Standaardkleuren gebruiken", "preview": "Voorbeeld", "sample_button": "Hoofdknop", "sample_dark": "Donker vlak", "images": "Logo's en icoon", "logo": "Logo", "logo_hint": "Voor het lichte thema. SVG of PNG, maximaal 256 KB; brede logo's werken het best.", "logo_dark": "Logo voor donkere modus", "logo_dark_hint": "Optioneel. Een lichte versie van je logo voor het donkere thema.", "favicon": "Browsericoon", "favicon_hint": "Optioneel. Vierkante SVG, PNG of ICO voor het browsertabblad.", "default_used": "Standaard wordt gebruikt", "upload": "Uploaden", "replace": "Vervangen", "remove": "Verwijderen", "reset": "Terug naar standaard", "reset_confirm": "Je eigen naam, kleuren en logo's verwijderen en teruggaan naar de standaard huisstijl?", "powered_note": "Het kleine \"Powered by RHIS\" rechtsonder blijft altijd zichtbaar. Mailfilter is open source (AGPLv3) en deze naamsvermelding is een voorwaarde van de licentie, daarom kun je hem hier niet uitzetten."},
-  "nav": {"web_access": "Webtoegang", "modules": "Modules", "branding": "Huisstijl", "links": "Linkklikken", 
+  "nav": {"web_access": "Netwerk & webtoegang", "modules": "Modules", "branding": "Huisstijl", "links": "Linkklikken", 
     "archive": "Archief",
     "cloud": "Cloud-mail",
     "usage": "Verbruik",
@@ -286,11 +286,11 @@
     "use_app": "Authenticator-app gebruiken",
     "title": "Inloggen",
     "sub": "Log in om mailverkeer, quarantaine en instellingen te beheren.",
-    "email": "E-mailadres",
+    "email": "Gebruikersnaam of e-mailadres",
     "password": "Wachtwoord",
     "submit": "Inloggen",
     "busy": "Bezig met inloggen…",
-    "forgot": "Wachtwoord vergeten? Vraag je beheerder om een nieuw wachtwoord."
+    "forgot": "Wachtwoord vergeten?"
   },
   "info": {
     "license": "Open source (AGPL-3.0) · gemaakt door RHIS",
@@ -396,6 +396,8 @@
     "a_paused_senders_sub": "Verstuurden spam of veel meer mail dan normaal. Hun mail wordt vastgehouden. Controleer ze en geef ze vrij onder Relaytoegang."
   },
   "account": {
+    "contact_email": "E-mailadres voor wachtwoordherstel",
+    "contact_email_hint": "Waar een herstellink heen gaat als je je wachtwoord vergeet. Leeg: je login, als dat een e-mailadres is.",
     "title": "Mijn account",
     "sub": "Je naam, taal en wachtwoord.",
     "profile": "Profiel",
@@ -1330,6 +1332,10 @@
     "reconnecting": "De webinterface herstart. Deze pagina maakt vanzelf weer verbinding.",
     "show_log": "Log tonen",
     "hide_log": "Log verbergen",
+    "done_setup_install": "Geïnstalleerd. De maildiensten draaien.",
+    "failed_setup_install": "De installatie is gestopt. Bekijk de stap en het log, los de oorzaak op en probeer het opnieuw.",
+    "done_setup_finish": "Installatie afgerond.",
+    "failed_setup_finish": "De installatie kon niet worden afgerond.",
     "done_update": "Update klaar. De pagina laadt zo opnieuw.",
     "done_backup": "Backup klaar.",
     "done_restore": "Terugzetten klaar. Alles draait weer.",
@@ -2419,7 +2425,21 @@
     }
   },
   "web": {
-    "title": "Webtoegang",
+    "network": "Netwerk",
+    "listen_v4": "IPv4-luisteradres",
+    "listen_v6": "IPv6-luisteradres",
+    "listen_hint": "Waar de webinterface antwoordt. De mail verandert niet.",
+    "listen_all": "Alle adressen",
+    "listen_one": "Eén adres",
+    "listen_none": "Niet op deze IP-versie",
+    "port_hint_public": "Direct aan internet gebruikt de webinterface 443 (en 80 voor Let's Encrypt).",
+    "port_hint_http": "Poort voor gewoon HTTP, bijvoorbeeld 80 of 8080.",
+    "err_proxy": "Geef het adres van de reverse proxy.",
+    "err_port": "Kies een poort tussen 1 en 65535 (niet 80 voor HTTPS).",
+    "err_v4": "Geen geldig IPv4-adres.",
+    "err_v6": "Geen geldig IPv6-adres.",
+    "err_listen": "De webinterface moet op IPv4 of IPv6 luisteren.",
+    "title": "Netwerk & webtoegang",
     "sub": "Hoe de webinterface bereikbaar is: direct op internet, achter een firewall, achter een reverse proxy of via gewone HTTP. Het filteren van mail verandert niet.",
     "now": "Nu: {{mode}}",
     "current": "Huidig",
@@ -2471,5 +2491,7 @@
     "running": "Bezig met omschakelen… Reageert deze pagina niet meer, open dan {{url}}.",
     "open_new": "Nieuw adres openen"
   },
-  "setup": {"title": "Mailfilter instellen", "sub": "Een paar stappen om deze server klaar te maken. Alles kun je later in het menu wijzigen.", "steps": "Instellen", "prev": "Vorige", "next": "Volgende", "skip": "Volgende stap", "banner": "Het instellen is nog niet klaar.", "banner_link": "Verder met instellen", "addresses": "Adressen van deze server:", "proxmox_ip": "Het IP-adres stel je in Proxmox in (container > Network).", "hostname": "Servernaam", "hostname_hint": "De volledige naam die internet ziet, bijvoorbeeld mailfilter01.example.nl. Maak een A-record (en AAAA voor IPv6) naar deze server.", "email": "Je e-mailadres", "email_hint": "Vanaf nu je login, en hier komen meldingen en certificaatberichten.", "password": "Nieuw wachtwoord", "password2": "Herhaal het wachtwoord", "password_hint": "Leeg laten om je huidige wachtwoord te houden.", "password_hint_required": "Vervangt het wachtwoord dat op de console stond. Minimaal 10 tekens.", "pw_mismatch": "De wachtwoorden zijn niet gelijk.", "pw_short": "Gebruik minimaal 10 tekens.", "pw_required": "Kies je eigen wachtwoord.", "apply_server": "Opslaan en toepassen", "running": "Servernaam wordt toegepast. Mailserver, webserver en certificaten worden opnieuw ingesteld; dit duurt een minuut of twee.", "try_again": "Opnieuw proberen", "finish": "Instellen afronden", "after": {"dns": "Controleer de DNS van de server en je domeinen in de DNS-toolbox, en vraag je provider om de PTR-records.", "twofa": "Zet tweestapsaanmelding aan onder Mijn account.", "golive": "Zet een domein over: laat de mailserver via Mailfilter versturen en zet daarna het MX-record hierheen (Live zetten)."}, "s": {"server": {"title": "Server en login", "short": "Naam, je e-mail en wachtwoord", "intro": "Geef deze server zijn echte naam en maak de beheerderslogin van jezelf."}, "web": {"title": "Webtoegang", "short": "Hoe de webinterface bereikbaar is", "intro": "Nu bereikbaar met een zelfgemaakt certificaat. Direct op internet? Kies Let's Encrypt zodra de servernaam hierheen wijst."}, "domains": {"title": "Domeinen", "short": "De domeinen om te filteren", "intro": "Voeg de domeinen toe waarvan Mailfilter de mail filtert, met de mailserver die de schone mail ontvangt."}, "relay": {"title": "Relaytoegang", "short": "Wie mag versturen", "intro": "Voeg de webservers en mailservers toe die via Mailfilter mail mogen versturen."}, "mail": {"title": "E-mail versturen", "short": "Hoe Mailfilter zelf mailt", "intro": "Hoe Mailfilter meldingen en rapporten verstuurt. De standaard werkt voor de meeste situaties; stuur een testbericht."}, "backups": {"title": "Back-ups", "short": "Schema en externe kopie", "intro": "Controleer de nachtelijke back-up en stel een kopie op een andere server in (SCP, FTPS of FTP)."}, "done": {"title": "Klaar", "short": "Wat nog rest", "intro": "{{host}} is ingesteld. Buiten Mailfilter blijft nog een paar dingen over:"}}}
+  "setup": {"title": "Mailfilter instellen", "sub": "Een paar stappen om deze server klaar te maken. Alles kun je later in het menu wijzigen.", "steps": "Instellen", "prev": "Terug", "next": "Volgende", "skip": "Volgende stap", "skip_twofa": "Nu overslaan", "banner": "De installatie is nog niet afgerond.", "banner_link": "Verder met instellen", "addresses": "Adressen van deze server:", "proxmox_ip": "Het IP-adres stel je in Proxmox in (container > Network).", "hostname": "Servernaam", "hostname_hint": "De volledige naam die internet ziet, bijvoorbeeld mailfilter01.example.nl. Zet een A-record (en AAAA voor IPv6) naar deze server.", "alerts": "E-mailadres voor meldingen", "alerts_hint": "Waar meldingen en certificaatberichten heen gaan.", "username": "Gebruikersnaam", "username_hint": "Je login, bijvoorbeeld admin of je eigen naam. Een e-mailadres kan ook.", "email": "Je e-mailadres", "email_hint": "Voor een nieuw wachtwoord als je het vergeet (Wachtwoord vergeten op de inlogpagina).", "password": "Nieuw wachtwoord", "password2": "Herhaal het wachtwoord", "password_hint_required": "Vervangt het eerste wachtwoord (Mailfilter). Minstens 10 tekens.", "pw_mismatch": "De wachtwoorden zijn niet gelijk.", "pw_short": "Gebruik minstens 10 tekens.", "pw_default": "Kies een ander wachtwoord dan Mailfilter.", "save_account": "Opslaan en verder", "twofa_optional": "Tweestapsaanmelding vraagt ook om een code uit een app op je telefoon. Jouw keuze: op een intern netwerk is het optioneel.", "twofa_public": "Deze server komt direct aan internet: tweestapsaanmelding is sterk aanbevolen.", "address": "Adres van de webinterface", "install": "Installeren", "install_note": "Dit richt de mailserver, het spam- en virusfilter, de DNS-resolver, de firewall, certificaten en de gekozen webtoegang in. Het duurt een paar minuten; je ziet elke stap en het log. De installatie blijft op dit adres (poort 8080) open tot je hem afrondt.", "need_host": "Vul eerst de servernaam in (stap Server).", "need_alerts": "Vul eerst het e-mailadres voor meldingen in (stap Server).", "installed": "De maildiensten zijn geïnstalleerd en draaien.", "still_here": "De webinterface staat nu ook op {{url}}. Ga hier gerust verder; dit adres sluit als je de installatie afrondt.", "try_again": "Opnieuw proberen", "finish": "Instellen afronden", "finish_note": "Afronden sluit dit installatieadres (poort 8080). Gebruik daarna {{url}}.", "closed": "De installatie is klaar. Open de webinterface op {{url}}.", "open": "Openen", "after": {"dns": "Controleer de DNS van de server en je domeinen in de DNS-toolbox, en vraag je provider om de PTR-records.", "twofa": "Zet eventueel tweestapsaanmelding aan onder Mijn account.", "twofa_public": "Zet tweestapsaanmelding aan onder Mijn account: deze server hangt direct aan internet.", "golive": "Zet een domein over: laat de mailserver ervan via Mailfilter versturen en wijs daarna het MX-record hierheen (Go live)."}, "s": {"account": {"title": "Je login", "short": "Gebruikersnaam en eigen wachtwoord", "intro": "Je bent ingelogd met het eerste wachtwoord (admin / Mailfilter). Kies je eigen gebruikersnaam en wachtwoord.", "intro_again": "Wijzig je gebruikersnaam, e-mailadres of wachtwoord."}, "twofa": {"title": "Tweestapsaanmelding", "short": "Optioneel, extra veilig", "intro": "Beveilig je login met een code uit een authenticator-app. Dit kan ook later onder Mijn account."}, "server": {"title": "Server", "short": "Naam en meldingsadres", "intro": "Geef deze server de naam die internet ziet."}, "web": {"title": "Netwerk & webtoegang", "short": "Hoe en waar de webinterface luistert", "intro": "Direct aan internet met Let's Encrypt, achter een firewall of achter een reverse proxy. Ook de adressen en poort waarop hij luistert."}, "install": {"title": "Installeren", "short": "Maildiensten, met live voortgang", "intro": "Controleer de keuzes en installeer. Elke stap en het log zie je hier."}, "modules": {"title": "Modules", "short": "Welke functies je gebruikt", "intro": "Zet aan wat je nodig hebt en uit wat je niet gebruikt. Later wijzigen kan onder Systeem > Modules."}, "domains": {"title": "Domeinen", "short": "De domeinen om te filteren", "intro": "Voeg de domeinen toe waarvan Mailfilter de mail filtert, met de mailserver die de schone mail ontvangt."}, "relay": {"title": "Relaytoegang", "short": "Wie mag versturen", "intro": "Voeg de webservers en mailservers toe die via Mailfilter mail mogen versturen."}, "mail": {"title": "E-mail versturen", "short": "Hoe Mailfilter zijn eigen mail verstuurt", "intro": "Hoe Mailfilter meldingen, rapporten en wachtwoordlinks verstuurt. De standaard werkt meestal; stuur een testbericht."}, "backups": {"title": "Back-ups", "short": "Schema en kopie elders", "intro": "Controleer de nachtelijke back-up en stel een kopie op een andere server in (SCP, FTPS of FTP)."}, "done": {"title": "Klaar", "short": "Wat er nog moet", "intro": "{{host}} is ingesteld. Een paar dingen buiten Mailfilter om:"}}},
+  "reset": {"forgot_title": "Wachtwoord vergeten?", "forgot_sub": "Vul je gebruikersnaam of e-mailadres in. Je krijgt een e-mail met een link om een nieuw wachtwoord te kiezen.", "send": "Link versturen", "sent_title": "Kijk in je mail", "sent_text": "Als de login bestaat en een e-mailadres heeft, is er een link onderweg. Die werkt een uur.", "shell_hint": "Geen mail? Een beheerder zet op de server een nieuw wachtwoord:", "to_login": "Naar de inlogpagina", "new_title": "Kies een nieuw wachtwoord", "new_sub": "Minstens 10 tekens. Je wordt overal elders uitgelogd.", "save": "Wachtwoord opslaan", "new_link": "Nieuwe link aanvragen", "done_title": "Wachtwoord gewijzigd", "done_text": "Log in met je nieuwe wachtwoord."},
+  "install_steps": {"checking_this_server": "Deze server controleren", "basic_settings": "Basisinstellingen", "setting_the_host_name": "Hostnaam instellen", "installing_packages": "Pakketten installeren", "local_dns_resolver": "Eigen DNS-resolver (voor blocklists)", "mailfilter_lists_and_maps": "Lijsten en tabellen van Mailfilter", "firewall": "Firewall (IPv4 en IPv6)", "https_certificate": "HTTPS-certificaat (Let's Encrypt)", "mail_server": "Mailserver (Postfix)", "smtp_accounts_for_relay": "SMTP-accounts voor relay (Dovecot)", "virus_scanner": "Virusscanner (ClamAV)", "spam_filter": "Spamfilter (Rspamd)", "database": "Database (PostgreSQL)", "web_app": "Webapp", "mail_trace_log_collector": "Logverzamelaar voor de mailtrace", "domains_relay_access_and_throttling": "Domeinen, relaytoegang en throttling", "import_from_proxmox_mail_gateway": "Import uit Proxmox Mail Gateway", "intrusion_protection": "Inbraakbeveiliging (CrowdSec)", "automatic_security_updates": "Automatische beveiligingsupdates", "web_interface": "Webinterface (Caddy)", "updates_and_backups": "Updates en back-ups", "blocklist_monitoring": "Blocklist-bewaking", "self_test": "Zelftest", "dns_check": "DNS-controle"}
 }

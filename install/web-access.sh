@@ -4,6 +4,7 @@
 #
 #   sudo /opt/mailfilter/install/web-access.sh --mode public     # back to HTTPS with Let's Encrypt
 #   sudo /opt/mailfilter/install/web-access.sh --show
+#   sudo /opt/mailfilter/install/web-access.sh --refresh          # write Caddy and firewall again
 #
 # Options are the installer's --web-* options; see install.sh --help.
 # "--web-from -" and "--trusted-proxy -" clear the list.
@@ -20,7 +21,7 @@ trap 'die "Stopped at line $LINENO (see $MF_LOG)"' ERR
 
 NONINTERACTIVE=1; WEB_MODE_WARNED=0
 WEB_MODE=""; WEB_PORT=""; WEB_URL=""; TRUSTED_PROXIES=(); WEB_FROM=(); TRUSTED_PROXIES_SET=0; WEB_FROM_SET=0
-SHOW=0; WEB_CERT_IN=""; WEB_KEY_IN=""
+SHOW=0; REFRESH=0; WEB_CERT_IN=""; WEB_KEY_IN=""; WEB_LISTEN_V4=""; WEB_LISTEN_V6=""
 while [[ $# -gt 0 ]]; do
   case $1 in
     --mode|--web-mode) WEB_MODE=$2; shift 2 ;;
@@ -30,7 +31,10 @@ while [[ $# -gt 0 ]]; do
     --web-from) WEB_FROM_SET=1; [[ $2 == - ]] || WEB_FROM+=("$2"); shift 2 ;;
     --web-cert) WEB_CERT_IN=$2; shift 2 ;;
     --web-key) WEB_KEY_IN=$2; shift 2 ;;
+    --web-listen-v4) WEB_LISTEN_V4=$2; shift 2 ;;
+    --web-listen-v6) WEB_LISTEN_V6=$2; shift 2 ;;
     --show) SHOW=1; shift ;;
+    --refresh) REFRESH=1; shift ;;
     -h|--help) sed -n '2,10p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) die "Unknown option: $1" ;;
   esac
@@ -47,6 +51,17 @@ read -r -a SSH_FROM <<<"$(sv MF_SSH_FROM)"
 if [[ $SHOW == 1 ]]; then
   load_saved_web; web_defaults >/dev/null 2>&1
   web_env_lines
+  exit 0
+fi
+
+# --refresh: the saved settings again, e.g. when the setup wizard closes its port 8080.
+if [[ $REFRESH == 1 ]]; then
+  load_saved_web; WEB_MODE_WARNED=1; web_defaults
+  HAVE_CERT=0; [[ -f /etc/letsencrypt/live/$HOSTNAME_FQDN/fullchain.pem ]] && HAVE_CERT=1
+  step "Firewall"; configure_firewall; ok "Firewall updated"
+  step "Web server (Caddy)"
+  if [[ $WEB_MODE != public || $HAVE_CERT == 1 || -f $MF_ETC/setup-wizard-pending ]]; then configure_web; else warn "No certificate yet; the web interface waits for it"; fi
+  if [[ -f $MF_ETC/appliance ]]; then bash "$MF_SRC/appliance/issue.sh" || true; fi
   exit 0
 fi
 

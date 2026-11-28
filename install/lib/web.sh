@@ -9,6 +9,10 @@
 #   proxy     behind a reverse proxy that does HTTPS: plain HTTP on --web-port,
 #             only reachable from --trusted-proxy, whose X-Forwarded-* headers are trusted
 #   http      plain HTTP without encryption, for a closed management network only
+#
+# --web-listen-v4 / --web-listen-v6 (MF_WEB_LISTEN_V4/V6): the address the web interface
+# listens on per IP version: empty or "all" for every address, "none" for not at all.
+# While the setup wizard is open (setup-wizard-pending), port 8080 answers as well.
 
 WEB_MODES=(public internal proxy http)
 WEB_CERT_FILE=/etc/mailfilter/web-cert.pem
@@ -78,6 +82,11 @@ web_defaults() {
     TRUSTED_PROXIES=()
   fi
   [[ $WEB_MODE == public || $WEB_MODE == proxy ]] && WEB_FROM=()
+  [[ ${WEB_LISTEN_V4:-} == all ]] && WEB_LISTEN_V4=""
+  [[ ${WEB_LISTEN_V6:-} == all ]] && WEB_LISTEN_V6=""
+  [[ -z ${WEB_LISTEN_V4:-} || $WEB_LISTEN_V4 == none ]] || { is_ipv4 "$WEB_LISTEN_V4" && [[ $WEB_LISTEN_V4 != */* ]]; } || die "Not a valid IPv4 listen address: $WEB_LISTEN_V4"
+  [[ -z ${WEB_LISTEN_V6:-} || $WEB_LISTEN_V6 == none ]] || { is_ipv6 "$WEB_LISTEN_V6" && [[ $WEB_LISTEN_V6 != */* ]]; } || die "Not a valid IPv6 listen address: $WEB_LISTEN_V6"
+  [[ ${WEB_LISTEN_V4:-} == none && ${WEB_LISTEN_V6:-} == none ]] && die "The web interface must listen on IPv4 or IPv6"
   for n in "${TRUSTED_PROXIES[@]}" "${WEB_FROM[@]}"; do is_ipv4 "$n" || is_ipv6 "$n" || die "Not a valid IP address or network: $n"; done
   # Only behind a reverse proxy can the address differ from the host name.
   case $WEB_MODE in
@@ -110,6 +119,8 @@ MF_WEB_PORT=$WEB_PORT
 MF_WEB_URL=$WEB_URL
 MF_TRUSTED_PROXIES=${TRUSTED_PROXIES[*]}
 MF_WEB_FROM=${WEB_FROM[*]}
+MF_WEB_LISTEN_V4=${WEB_LISTEN_V4:-}
+MF_WEB_LISTEN_V6=${WEB_LISTEN_V6:-}
 MF_COOKIE_SECURE=$COOKIE_SECURE
 EOF
 }
@@ -125,6 +136,8 @@ load_saved_web() {
   [[ -n ${WEB_URL:-} ]] || WEB_URL=$(sv MF_WEB_URL)
   [[ ${#TRUSTED_PROXIES[@]} -gt 0 || ${TRUSTED_PROXIES_SET:-0} == 1 ]] || mapfile -t TRUSTED_PROXIES < <(split_nets "$(sv MF_TRUSTED_PROXIES)")
   [[ ${#WEB_FROM[@]} -gt 0 || ${WEB_FROM_SET:-0} == 1 ]] || mapfile -t WEB_FROM < <(split_nets "$(sv MF_WEB_FROM)")
+  [[ -n ${WEB_LISTEN_V4:-} ]] || WEB_LISTEN_V4=$(sv MF_WEB_LISTEN_V4)
+  [[ -n ${WEB_LISTEN_V6:-} ]] || WEB_LISTEN_V6=$(sv MF_WEB_LISTEN_V6)
   WEB_FROM_ASKED=1
 }
 
@@ -151,6 +164,27 @@ web_firewall_rules() {
     proxy)    WEB_RULES=$(nft_accept "$WEB_PORT" "Web interface from the reverse proxy" "${TRUSTED_PROXIES[@]}") ;;
     http)     WEB_RULES=$(nft_accept "$WEB_PORT" "Web interface (plain HTTP)" "${WEB_FROM[@]}") ;;
   esac
+  if setup_listener; then
+    WEB_RULES+=$'\n'$(nft_accept 8080 "Setup wizard (closes when the setup is finished)")
+  fi
+}
+
+# setup_listener: true while the setup wizard is open and needs its own port 8080 next to
+# the chosen web access (not when that already is plain HTTP on 8080).
+setup_listener() {
+  [[ -f $MF_ETC/setup-wizard-pending ]] || return 1
+  [[ ($WEB_MODE == http || $WEB_MODE == proxy) && $WEB_PORT == 8080 ]] && return 1
+  return 0
+}
+
+# web_bind: the Caddy "bind" line for the listen addresses (empty: every address).
+web_bind() {
+  local lv4=${WEB_LISTEN_V4:-} lv6=${WEB_LISTEN_V6:-} b=""
+  [[ -z $lv4 && -z $lv6 ]] && return 0
+  # tcp4/tcp6 keep the two IP versions apart, so "all IPv4 + one IPv6 address" works.
+  case $lv4 in "") b+=" tcp4/0.0.0.0" ;; none) ;; *) b+=" tcp4/$lv4" ;; esac
+  case $lv6 in "") b+=" tcp6/[::]" ;; none) ;; *) b+=" tcp6/[$lv6]" ;; esac
+  printf '\tbind%s\n' "$b"
 }
 
 # configure_firewall: nftables with mail ports, the web interface (per mode) and SSH.
@@ -195,9 +229,15 @@ web_certificate() {
     [[ -n ${PUBLIC_V4:-} && $resolved != "$PUBLIC_V4" ]] && warn "$HOSTNAME_FQDN resolves to '${resolved:-nothing}', this server is $PUBLIC_V4. The certificate request will likely fail."
     render "$TPL/caddy/Caddyfile.acme" /etc/caddy/Caddyfile
     run systemctl restart caddy
-    run certbot certonly --webroot -w /var/www/acme -d "$HOSTNAME_FQDN" \
-        --email "$ADMIN_EMAIL" --agree-tos --no-eff-email --non-interactive --key-type ecdsa --reuse-key
-    ok "Certificate issued for $HOSTNAME_FQDN"
+    if certbot certonly --webroot -w /var/www/acme -d "$HOSTNAME_FQDN" \
+        --email "$ADMIN_EMAIL" --agree-tos --no-eff-email --non-interactive --key-type ecdsa --reuse-key >>"$MF_LOG" 2>&1; then
+      ok "Certificate issued for $HOSTNAME_FQDN"
+    elif [[ -f $MF_ETC/setup-wizard-pending ]]; then
+      # The setup wizard goes on (on port 8080); System > Web access tries again later.
+      warn "Let's Encrypt did not give a certificate for $HOSTNAME_FQDN yet (DNS or port 80 not ready?). Try again later under System > Web access."
+    else
+      die "Let's Encrypt did not give a certificate for $HOSTNAME_FQDN (see $MF_LOG). Check that DNS points here and port 80 is reachable."
+    fi
   fi
   # DANE: the TLSA record holds the hash of the key, so renewals must keep the same key
   renewal=/etc/letsencrypt/renewal/$HOSTNAME_FQDN.conf
@@ -217,6 +257,11 @@ web_caddyfile_vars() {
   APP_PROXY="reverse_proxy 127.0.0.1:8000"
   case $WEB_MODE in
     public)
+      if [[ ! -f /etc/letsencrypt/live/$HOSTNAME_FQDN/fullchain.pem ]]; then
+        # No certificate yet (only while the setup wizard is open): answer Let's Encrypt only.
+        CADDY_GLOBAL=$'\tauto_https off'
+        WEB_SITES=$(printf 'http://%s {\n\thandle /.well-known/acme-challenge/* {\n\t\troot * /var/www/acme\n\t\tfile_server\n\t}\n\thandle {\n\t\trespond "Waiting for the certificate" 503\n\t}\n}' "$HOSTNAME_FQDN")
+      else
       CADDY_GLOBAL=$'\t# The certificate for the web interface comes from certbot (Postfix uses the same\n\t# files). Caddy only gets certificates itself for mta-sts.<domain> names, on\n\t# demand and only for relay domains (the web app answers the "ask").\n\tauto_https disable_redirects\n\ton_demand_tls {\n\t\task http://127.0.0.1:8000/api/mta-sts/allowed\n\t}'
       WEB_SITES=$(cat <<EOF
 http://$HOSTNAME_FQDN {
@@ -254,6 +299,7 @@ https:// {
 }
 EOF
 )
+      fi
       ;;
     internal)
       CADDY_GLOBAL=$'\tauto_https disable_redirects'
@@ -291,6 +337,14 @@ EOF
       WEB_SITES=$(printf '# Plain HTTP: only on a closed management network.\nhttp://:%s {\n\timport mailfilter_app\n}' "$WEB_PORT")
       ;;
   esac
+  local bind; bind=$(web_bind)
+  if [[ -n $bind ]]; then
+    WEB_SITES=$(printf '%s\n' "$WEB_SITES" | awk -v b="$bind" '{print} /^[^ \t#].*\{$/ {print b}')
+  fi
+  if setup_listener; then
+    # Every address, so the wizard stays where the admin opened it; removed at "Finish setup".
+    WEB_SITES+=$'\n\n# Setup wizard, until the setup is finished\nhttp://:8080 {\n\timport mailfilter_app\n}'
+  fi
 }
 
 # configure_web: the Caddyfile and uvicorn's trusted proxies; restarts Caddy (and the web app when asked).

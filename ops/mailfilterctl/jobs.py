@@ -18,7 +18,7 @@ from . import events, paths
 from .util import CtlError, iso, now, read_json, write_json
 
 JOB_ID = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[a-z0-9]{6}$")
-KINDS = {"update", "backup", "restore", "remote_sync", "web", "setup", "setup_finish"}
+KINDS = {"update", "backup", "restore", "remote_sync", "web", "setup", "setup_install", "setup_finish"}
 EVENT_NAMES = {"remote_sync": "remote"}  # job kind -> event name prefix
 KEEP_JOBS = 100
 
@@ -135,6 +135,18 @@ class Job:
         ``key`` and ``params`` let the web interface show it in the user's language."""
         self.data["steps"].append({"at": iso(now()), "text": text, "key": key, "params": params})
         self.log(f"== {text}")
+        self.save()
+
+    def detail(self, text: str, warn: bool = False) -> None:
+        """What the current step just did (shown under it), or a warning for it."""
+        if not self.data["steps"]:
+            self.step(text)
+            return
+        last = self.data["steps"][-1]
+        if warn:
+            last.setdefault("warnings", []).append(text[:500])
+        else:
+            last["detail"] = text[:500]
         self.save()
 
 

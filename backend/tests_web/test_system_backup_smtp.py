@@ -212,31 +212,51 @@ def test_web_access(admin, customer, ctl, tmp_path, monkeypatch):
     r = admin.put("/api/system/web", json={"mode": "proxy", "trusted_proxies": ["10.0.0.5"], "url": "https://mail.example.nl"})
     assert r.status_code == 200 and r.json()["state"] == "done", r.text
     assert calls.read_text().split() == ["--mode", "proxy", "--web-port", "8080", "--web-url", "https://mail.example.nl",
-                                         "--trusted-proxy", "10.0.0.5"]
+                                         "--trusted-proxy", "10.0.0.5", "--web-listen-v4", "all", "--web-listen-v6", "all"]
+    r = admin.put("/api/system/web", json={"mode": "internal", "port": 8443, "listen_v4": "192.168.1.50", "listen_v6": "none"})
+    assert r.status_code == 200, r.text
+    assert calls.read_text().split()[-4:] == ["--web-listen-v4", "192.168.1.50", "--web-listen-v6", "none"]
     r = admin.put("/api/system/web", json={"mode": "proxy"})
     assert r.status_code == 400 and "reverse proxy" in r.json()["detail"]
 
 
 def test_setup_wizard(admin, customer, ctl, tmp_path, monkeypatch):
     etc = ctl / "etc/mailfilter"
-    (etc / "mailfilter.env").write_text("MF_HOSTNAME=mailfilter.localdomain\nMF_ADMIN_EMAIL=admin@example.nl\nMF_WEB_MODE=internal\n")
+    (etc / "mailfilter.env").write_text("MF_HOSTNAME=mailfilter.localdomain\nMF_ADMIN_EMAIL=admin@mailfilter.localdomain\n"
+                                        "MF_WEB_MODE=http\nMF_WEB_PORT=8080\n")
     (etc / "setup-wizard-pending").write_text("")
+    (etc / "setup-install-pending").write_text("")
     calls = tmp_path / "setup-calls"
     script = tmp_path / "install.sh"
-    script.write_text(f'#!/bin/sh\necho "$@" > {calls}\n')
+    script.write_text(f'#!/bin/sh\necho "$@" > {calls}\necho "@@STEP@@ Mail server (Postfix)"\nrm -f {etc}/setup-install-pending\n')
     script.chmod(0o755)
     monkeypatch.setenv("MF_SETUP_CMD", str(script))
+    monkeypatch.setenv("MF_WEB_ACCESS_CMD", "true")
     assert admin.get("/api/system/info").json()["setup_pending"] is True
     assert customer.get("/api/system/setup").status_code == 403
-    assert customer.put("/api/system/setup/server", json={"hostname": "mf01.example.nl", "admin_email": "a@example.nl"}).status_code == 403
-    assert admin.get("/api/system/setup").json()["hostname"] == "mailfilter.localdomain"
-    r = admin.put("/api/system/setup/server", json={"hostname": "mf01.example.nl", "admin_email": "it@example.nl"})
-    assert r.status_code == 200 and r.json()["state"] == "done", r.text
-    assert calls.read_text().split() == ["--reconfigure", "--hostname", "mf01.example.nl", "--admin-email", "it@example.nl"]
-    r = admin.put("/api/system/setup/server", json={"hostname": "mailfilter.local", "admin_email": "it@example.nl"})
+    web = {"mode": "internal", "port": 8443, "listen_v4": "", "listen_v6": "none"}
+    install = {"hostname": "mf01.example.nl", "admin_email": "it@example.nl", "web": web}
+    assert customer.put("/api/system/setup/install", json=install).status_code == 403
+    state = admin.get("/api/system/setup").json()
+    assert state["phase"] == "install" and state["hostname"] == "mailfilter.localdomain"
+    assert state["default_password"] is False  # the test admin has its own password
+    # Own login name, e-mail address for resets, new password
+    r = admin.put("/api/system/setup/account", json={"username": "reinder", "contact_email": "it@example.nl", "new_password": "Mailfilter"})
     assert r.status_code == 400
-    assert admin.get("/api/auth/me").json()["email"] == "it@example.nl"
-    r = admin.put("/api/system/setup/server", json={"hostname": "mf01.example.nl", "admin_email": "it@example.nl", "new_password": "short"})
-    assert r.status_code == 422
+    r = admin.put("/api/system/setup/account", json={"username": "Reinder", "contact_email": "it@example.nl", "new_password": "a-good-password-1"})
+    assert r.status_code == 200, r.text
+    me = admin.get("/api/auth/me").json()
+    assert me["email"] == "reinder" and me["contact_email"] == "it@example.nl"
+    assert admin.put("/api/system/setup/account", json={"username": "x y", "contact_email": "it@example.nl", "new_password": "a-good-password-1"}).status_code == 422
+    # Install with live steps
+    assert admin.post("/api/system/setup/finish").status_code == 400  # install first
+    r = admin.put("/api/system/setup/install", json=install)
+    assert r.status_code == 200 and r.json()["state"] == "done", r.text
+    assert r.json()["steps"][0]["params"]["title"] == "Mail server (Postfix)"
+    assert calls.read_text().split()[:5] == ["--non-interactive", "--hostname", "mf01.example.nl", "--admin-email", "it@example.nl"]
+    assert "--web-listen-v6 none" in calls.read_text()
+    bad = {**install, "web": {**web, "listen_v4": "2001:db8::1"}}
+    assert admin.put("/api/system/setup/install", json=bad).status_code == 400
+    assert admin.get("/api/system/setup").json()["phase"] == "configure"
     assert admin.post("/api/system/setup/finish").json()["pending"] is False
     assert admin.get("/api/system/info").json()["setup_pending"] is False

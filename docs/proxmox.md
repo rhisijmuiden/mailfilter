@@ -48,47 +48,35 @@ Make sure *Options › Features › nesting* is on (Proxmox does this for new un
 
 ## 4. First start
 
-The first start takes a few minutes: the container makes its own passwords and keys, sets up the database and downloads the virus definitions. Nothing is asked. Open the **Console** of the container; when it is ready it shows:
+The first start takes about a minute and needs no internet: the container makes its own passwords and keys and opens the setup wizard. Nothing is asked, and the mail services stay off until the wizard installs them. Open the **Console** of the container; when it is ready it shows:
 
 ```
   RHIS Mailfilter  (1.1.0)
   ------------------------------------------------------------
-  Web interface:
-    https://192.168.1.50/
+  Setup (open in your browser):
+    http://192.168.1.50:8080/
 
   Username:  admin
-  Password:  Xk3vR8...
+  Password:  Mailfilter
 
   Log in and follow the setup wizard.
 ```
 
-Press Enter in the console if it still says *being prepared*. You see the same text after logging in as root.
-
-Open the address in your browser. The certificate is made by the server itself, so the browser warns once; accept it (or later switch to Let's Encrypt in the wizard).
-
-**Another port than 443?** Before the first start, put `WEB_PORT=8443` in `/etc/mailfilter/appliance.conf` of the container, on the Proxmox host:
-
-```bash
-pct create ...           # without --start
-pct mount 105 && echo WEB_PORT=8443 > /var/lib/lxc/105/rootfs/etc/mailfilter/appliance.conf && pct unmount 105
-pct start 105
-```
-
-You can also change it later under **System › Web access** (mode *Behind a firewall or in a DMZ*, field *Port*).
+Press Enter in the console if it still says *being prepared*. You see the same text after logging in as root (or with `mailfilter setup-url`).
 
 ## 5. Setup wizard
 
-After logging in, the wizard opens by itself. Each step is a normal page of the web interface, so you can skip a step and change everything later in the menu.
+Open the address in your browser and log in with **admin** / **Mailfilter**. The wizard opens by itself:
 
-1. **Server and login**: the real host name (for example `mailfilter01.example.nl`, with an A and AAAA record pointing to it), **your e-mail address**, which becomes your login, and **your own password**. Mailfilter then sets up mail server, web server and certificates again with that name (a minute or two).
-2. **Web access**: directly on the internet? Choose *Directly on the internet* for a Let's Encrypt certificate, once the host name points to the container and port 80 is reachable. Behind a firewall or reverse proxy, choose that mode.
-3. **Domains**: the domains to filter, with the mail server that receives the clean mail.
-4. **Relay access**: the servers that may send mail out through Mailfilter.
-5. **E-mail sending**: how Mailfilter sends alerts and reports; send a test message.
-6. **Backups**: the nightly backup and a copy on another server (SCP, FTPS or FTP).
-7. **Ready**: press *Finish setup*. The first password disappears from the console and from the server.
+1. **Your login**: your own user name (for example `admin` or your name), your e-mail address for a forgotten password, and **your own password**.
+2. **Two-factor login**: optional; recommended when the server is directly on the internet. You can also turn it on later under *My account*.
+3. **Server**: the real host name (for example `mailfilter01.example.nl`, with an A and AAAA record pointing to it) and the e-mail address for alerts.
+4. **Network & web access**: directly on the internet (*Let's Encrypt*, needs the host name pointing here and port 80), behind a firewall or in a DMZ (own certificate), behind a reverse proxy, or plain HTTP. Also the **IPv4 and IPv6 address** the web interface listens on and its **port** (for example 8443).
+5. **Install**: check the choices and press *Install*. Every step gets a status dot (running, done, warning, failed) and the live log shows what happens, package by package. This takes 5 to 15 minutes and needs internet (virus definitions, CrowdSec, Let's Encrypt).
+6. **Modules**, **Domains**, **Relay access**, **E-mail sending** and **Backups**: the normal pages, so you can skip any of them and change everything later in the menu.
+7. **Ready**: press *Finish setup*. Port 8080 closes, the first password disappears from the console, and you continue at the address from step 4.
 
-Then continue with *Move a domain over* in the [installation guide](installation.md#5-move-a-domain-over), and turn on two-factor login under *My account*.
+Then continue with *Move a domain over* in the [installation guide](installation.md#5-move-a-domain-over).
 
 ## Good to know
 
@@ -101,8 +89,9 @@ Then continue with *Move a domain over* in the [installation guide](installation
 | PTR | Ask the owner of the public IP address for a PTR record to the host name. Behind NAT, use the public address in the DNS toolbox. |
 | Archive lock | An unprivileged container cannot make archived mail unchangeable (`chattr +i`). Mailfilter warns about it; the archive still works and its hash chain still shows any change. Need the lock? Use a privileged container. |
 | Port 25 | Behind NAT, forward ports 25, 465, 587 (and 80/443 for Let's Encrypt) to the container. |
-| First start failed | Log in on the console as root, read `/var/log/mailfilter-install.log`, fix the cause (usually no internet) and run `systemctl restart mailfilter-firstboot`. |
-| Forgot the password | `/var/lib/mailfilter/venv/bin/mailfilter-admin set-password <login>` prints a new one. |
+| First start failed | Log in on the console as root, read `/var/log/mailfilter-install.log` and run `systemctl restart mailfilter-firstboot`. |
+| Install step failed | The wizard shows the step, its warnings and the log. Fix the cause (usually no internet or DNS) and press *Try again*. |
+| Forgot the password | *Forgot your password?* on the login page mails a link. On the console as root: `mailfilter reset-password`. |
 
 ## Building the template yourself
 

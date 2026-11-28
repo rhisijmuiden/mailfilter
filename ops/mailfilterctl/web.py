@@ -55,10 +55,28 @@ def show() -> dict:
         "url": e.get("MF_WEB_URL") or f"https://{host}",
         "trusted_proxies": e.get("MF_TRUSTED_PROXIES", "").split(),
         "web_from": e.get("MF_WEB_FROM", "").split(),
+        # "" = every address of that IP version, "none" = not at all, else the address
+        "listen_v4": e.get("MF_WEB_LISTEN_V4", ""),
+        "listen_v6": e.get("MF_WEB_LISTEN_V6", ""),
         "hostname": host,
         "own_certificate": (paths.etc() / "web-cert.pem").exists(),
         "letsencrypt": os.path.exists(f"/etc/letsencrypt/live/{host}/fullchain.pem") if host else False,
     }
+
+
+def _listen(value, version: int) -> str:
+    v = str(value or "").strip().lower()
+    if v in ("", "all", "*"):
+        return ""
+    if v == "none":
+        return "none"
+    try:
+        ip = ipaddress.ip_address(v.strip("[]"))
+    except ValueError:
+        raise CtlError(f"Not a valid IPv{version} address: {value}") from None
+    if ip.version != version:
+        raise CtlError(f"Not an IPv{version} address: {value}")
+    return str(ip)
 
 
 def validate(params: dict) -> dict:
@@ -66,6 +84,10 @@ def validate(params: dict) -> dict:
     if mode not in MODES:
         raise CtlError(f"Unknown mode: {mode}")
     out: dict = {"mode": mode}
+    out["listen_v4"] = _listen(params.get("listen_v4"), 4)
+    out["listen_v6"] = _listen(params.get("listen_v6"), 6)
+    if out["listen_v4"] == "none" and out["listen_v6"] == "none":
+        raise CtlError("The web interface must listen on IPv4 or IPv6")
     if mode in ("proxy", "http", "internal"):
         try:
             port = int(params.get("port") or {"proxy": 8080, "http": 80}.get(mode, 443))
@@ -102,6 +124,9 @@ def command(p: dict) -> list[str]:
     if "web_from" in p:
         for n in p["web_from"] or ["-"]:
             cmd += ["--web-from", n]
+    for v in (4, 6):
+        if f"listen_v{v}" in p:
+            cmd += [f"--web-listen-v{v}", p[f"listen_v{v}"] or "all"]
     return cmd
 
 

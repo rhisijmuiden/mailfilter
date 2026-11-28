@@ -13,11 +13,12 @@ export default function Account({ me }: { me: Me }) {
   const toast = useToast();
   const [name, setName] = useState(me.name);
   const [language, setLang] = useState(me.language);
+  const [contact, setContact] = useState(me.contact_email ?? "");
   const [pw, setPw] = useState({ current: "", new: "", repeat: "" });
   const [pwErr, setPwErr] = useState<string | null>(null);
 
   const profile = useMutation({
-    mutationFn: () => api.patch<Me>("/auth/me", { name, language }),
+    mutationFn: () => api.patch<Me>("/auth/me", { name, language, contact_email: contact.trim() }),
     onSuccess: (m) => {
       qc.setQueryData(["me"], m);
       setLanguage(m.language);
@@ -47,6 +48,9 @@ export default function Account({ me }: { me: Me }) {
             <ErrorText error={profile.error} />
             <Field label={t("account.email")}>
               <input className="input" value={me.email} disabled />
+            </Field>
+            <Field label={t("account.contact_email")} hint={t("account.contact_email_hint")}>
+              <input className="input" type="email" value={contact} maxLength={320} onChange={(e) => setContact(e.target.value)} placeholder={me.email.includes("@") ? me.email : "you@example.nl"} />
             </Field>
             <Field label={t("account.name")}>
               <input className="input" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />

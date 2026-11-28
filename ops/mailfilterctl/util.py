@@ -45,6 +45,32 @@ def run(cmd, *, check=True, capture=True, timeout=None, input=None, log=None, **
     return p
 
 
+def stream(cmd, on_line, *, timeout=None, env=None) -> int:
+    """Run a command and hand every output line to on_line while it runs (live progress).
+    Raises CtlError when it fails; the message is the last lines of its output."""
+    import time
+
+    tail: list[str] = []
+    try:
+        p = subprocess.Popen([str(c) for c in cmd], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             bufsize=1, env=env, errors="replace")
+    except FileNotFoundError as e:
+        raise CtlError(f"Program not found: {cmd[0]}") from e
+    start = time.monotonic()
+    assert p.stdout is not None
+    for line in p.stdout:
+        line = line.rstrip("\n")
+        tail = (tail + [line])[-5:]
+        on_line(line)
+        if timeout and time.monotonic() - start > timeout:
+            p.kill()
+            raise CtlError(f"Timed out after {timeout}s: {' '.join(map(str, cmd))}")
+    rc = p.wait()
+    if rc != 0:
+        raise CtlError(f"Command failed ({rc}): {' '.join(map(str, cmd))}\n" + "\n".join(tail))
+    return rc
+
+
 def have(program: str) -> bool:
     return shutil.which(program) is not None
 
