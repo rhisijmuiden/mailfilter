@@ -58,9 +58,10 @@ fi
 if [[ $REFRESH == 1 ]]; then
   load_saved_web; WEB_MODE_WARNED=1; web_defaults
   HAVE_CERT=0; [[ -f /etc/letsencrypt/live/$HOSTNAME_FQDN/fullchain.pem ]] && HAVE_CERT=1
-  step "Firewall"; configure_firewall; ok "Firewall updated"
+  # Caddy first: closing the wizard's port 8080 must not wait on the firewall
   step "Web server (Caddy)"
   if [[ $WEB_MODE != public || $HAVE_CERT == 1 || -f $MF_ETC/setup-wizard-pending ]]; then configure_web; else warn "No certificate yet; the web interface waits for it"; fi
+  step "Firewall"; configure_firewall; ok "Firewall updated"
   if [[ -f $MF_ETC/appliance ]]; then bash "$MF_SRC/appliance/issue.sh" || true; fi
   exit 0
 fi

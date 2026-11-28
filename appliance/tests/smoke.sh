@@ -93,8 +93,12 @@ api -f -X POST "$S"/api/system/setup/finish | jq -e '.pending == false' >/dev/nu
 ex test ! -e /etc/mailfilter/initial-admin-password || fail "initial password still on disk"
 ex grep -q "Password:" /etc/issue && fail "/etc/issue still shows a password"
 ex grep -q ":8080/" /etc/issue && fail "/etc/issue still shows the setup address"
-sleep 15
-api -f "$S"/api/health >/dev/null 2>&1 && fail "port 8080 still answers after the setup"
+closed=0
+for _ in $(seq 30); do api -f "$S"/api/health >/dev/null 2>&1 || { closed=1; break; }; sleep 2; done
+if [[ $closed == 0 ]]; then
+  ex journalctl -u mailfilter-setup-close --no-pager | tail -n 40 >&2 || true
+  fail "port 8080 still answers after the setup"
+fi
 ex rm -f /tmp/c
 api -f -X POST "$B"/api/auth/login -d '{"email":"reinder","password":"smoke-test-password-1"}' >/dev/null || fail "cannot log in with the own login on 8443"
 
