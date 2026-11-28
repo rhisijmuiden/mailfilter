@@ -112,11 +112,13 @@ install_webapp() {
     info "No admin account in an image: the first boot makes one."
   elif ! "$MF_VENV/bin/mailfilter-admin" has-users; then
     local pw login=${ADMIN_LOGIN:-admin}
-    # The setup (--setup) starts with a known password (admin / Mailfilter) that the wizard
-    # replaces; a full install without the wizard gets a random one.
+    # The setup (--setup) starts with a one-time password (random, or admin / Mailfilter in the
+    # Proxmox template) that the wizard replaces; a full install gets a random one.
     if [[ -n ${ADMIN_PASSWORD:-} ]]; then
+      local first=()
+      [[ ${SETUP:-0} == 1 ]] && first=(--first-password)
       printf '%s\n' "$ADMIN_PASSWORD" | "$MF_VENV/bin/mailfilter-admin" create-admin "$login" --name Admin \
-        --contact-email "$ADMIN_EMAIL" --password-stdin >>"$MF_LOG" 2>&1 || die "Could not create the admin account"
+        --contact-email "$ADMIN_EMAIL" --password-stdin "${first[@]}" >>"$MF_LOG" 2>&1 || die "Could not create the admin account"
       pw=$ADMIN_PASSWORD
     else
       pw=$("$MF_VENV/bin/mailfilter-admin" create-admin "$login" --name Admin --contact-email "$ADMIN_EMAIL")

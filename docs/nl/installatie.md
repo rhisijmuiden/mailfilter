@@ -32,8 +32,10 @@ Gebruik `-b test` in plaats van `-b main` voor een testserver: die volgt het tes
 De installer vraagt niets. In een paar minuten installeert hij de software, de database en de webinterface, en opent hij de **installatiewizard** in je browser:
 
 ```
-http://<adres van de server>:8080/      gebruikersnaam  admin      wachtwoord  Mailfilter
+http://<adres van de server>:8080/      gebruikersnaam  admin      wachtwoord  Ab3d-Ef4g-Hj5k-Mn6p
 ```
+
+Het wachtwoord is een willekeurig eenmalig wachtwoord dat de installer aan het eind laat zien (en tot het afronden van de setup in `/etc/mailfilter/initial-admin-password` bewaart). De wizard staat open op poort 8080 tot je hem afrondt, dus een server die direct aan internet hangt krijgt geen bekend wachtwoord. Het Proxmox-template gebruikt wel **admin** / **Mailfilter**.
 
 De maildiensten blijven uit tot de wizard ze heeft ingericht. In de wizard:
 
@@ -123,7 +125,7 @@ Open vanaf het internet: **25** (mail in), de webinterface (**80** en **443** in
 
 ## 3. Eerste keer inloggen en wachtwoorden
 
-De wizard begint met de login **admin** / **Mailfilter** en vraagt als eerste om je eigen gebruikersnaam en wachtwoord. Daarna:
+De wizard begint met de login **admin** en het eenmalige wachtwoord, en vraagt als eerste om je eigen gebruikersnaam en wachtwoord. Daarna:
 
 1. Klik op **Info** (onderaan het linkermenu) om de versie te controleren en of het kanaal klopt.
 2. Tweestapsaanmelding overgeslagen in de wizard? Zet het altijd later aan onder **Mijn account › Tweestapsaanmelding**.

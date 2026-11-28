@@ -3,7 +3,8 @@
 ## Unreleased
 
 ### Setup in the web interface
-- The installer without options (and the Proxmox template's first start) only installs the software and opens a setup wizard on `http://<server>:8080/`, login **admin** / **Mailfilter**. The mail services stay off until the wizard installs them.
+- A bare-Debian install starts the wizard with **admin** and a random one-time password that the installer prints (the wizard is reachable until it is finished). The Proxmox template keeps **admin** / **Mailfilter**.
+- The installer without options (and the Proxmox template's first start) only installs the software and opens a setup wizard on `http://<server>:8080/`. The mail services stay off until the wizard installs them.
 - The wizard: own user name and password, optional two-factor login (recommended directly on the internet), server name, network & web access, then **Install** with a status dot per step, warnings and a live log, then modules, domains, relay access, e-mail sending and backups. *Finish setup* closes port 8080.
 - The Proxmox template's first start no longer needs internet and takes about a minute; its output no longer goes to the console (which could stall the container).
 - Packages that are already there are not fetched again, so the template installs without the Debian mirrors.

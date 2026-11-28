@@ -32,8 +32,10 @@ Use `-b test` instead of `-b main` for a test server: it follows the test channe
 The installer asks nothing. In a few minutes it installs the software, the database and the web interface, and opens the **setup wizard** in your browser:
 
 ```
-http://<server address>:8080/      user name  admin      password  Mailfilter
+http://<server address>:8080/      user name  admin      password  Ab3d-Ef4g-Hj5k-Mn6p
 ```
+
+The password is a random one-time password that the installer prints at the end (and keeps in `/etc/mailfilter/initial-admin-password` until the setup is finished). The wizard is open on port 8080 until you finish it, so a server directly on the internet does not get a known password. The Proxmox template uses **admin** / **Mailfilter** instead.
 
 The mail services stay off until the wizard has set them up. In the wizard you:
 
@@ -123,7 +125,7 @@ Open from the internet: **25** (mail in), the web interface (**80** and **443** 
 
 ## 3. First login and passwords
 
-The wizard starts with the login **admin** / **Mailfilter** and asks for your own user name and password first. Then:
+The wizard starts with the login **admin** and the one-time password, and asks for your own user name and password first. Then:
 
 1. Click **Info** (at the bottom of the left menu) to check the version and that the channel is the one you want.
 2. Two-factor login skipped in the wizard? Set it up any time under **My account › Two-factor login**.

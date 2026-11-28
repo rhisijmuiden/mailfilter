@@ -21,7 +21,7 @@ from ..deps import COOKIE, DB, AdminUser, CurrentUser
 from ..models import AuthSession, User
 from ..security import MIN_PASSWORD_LENGTH, hash_password, token_hash, verify_password
 from ..settings import ETC, get_settings
-
+from ..settings_store import get_setting, set_setting
 
 router = APIRouter(prefix="/system", tags=["system"])
 
@@ -149,7 +149,17 @@ def set_web_access(body: WebAccessIn, request: Request, db: DB, user: AdminUser)
 
 
 # ---- first-time setup wizard (on port 8080 after a fresh install or the Proxmox template) ----
-DEFAULT_PASSWORD = "Mailfilter"  # the first login is admin / Mailfilter; the wizard replaces it
+DEFAULT_PASSWORD = "Mailfilter"  # the Proxmox template's first login is admin / Mailfilter
+FIRST_PASSWORD_KEY = "setup.first_password_hash"  # the installer's random one-time password
+
+
+def _first_password(db, user: User) -> bool:
+    """The admin still logs in with the first password (the template's admin / Mailfilter, or
+    the one-time password the installer printed): the wizard's first step replaces it."""
+    if verify_password(user.password_hash, DEFAULT_PASSWORD):
+        return True
+    first = get_setting(db, FIRST_PASSWORD_KEY)
+    return bool(first) and user.password_hash == first
 
 
 class SetupAccountIn(BaseModel):
@@ -177,17 +187,17 @@ class SetupInstallIn(BaseModel):
 
 
 @router.get("/setup")
-def setup_state(user: AdminUser) -> dict[str, Any]:
+def setup_state(db: DB, user: AdminUser) -> dict[str, Any]:
     out = ctl.call("setup", "show")
     # The first password is still in use: the wizard's first step replaces it.
-    out["default_password"] = verify_password(user.password_hash, DEFAULT_PASSWORD)
+    out["default_password"] = _first_password(db, user)
     return out
 
 
 @router.put("/setup/account")
 def setup_account(body: SetupAccountIn, request: Request, db: DB, user: AdminUser) -> dict[str, Any]:
     """The admin's own login name, e-mail address (password resets) and password."""
-    if body.new_password == DEFAULT_PASSWORD:
+    if body.new_password == DEFAULT_PASSWORD or (_first_password(db, user) and verify_password(user.password_hash, body.new_password)):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "choose_new_password")
     login = body.username.strip().lower()
     taken = db.execute(select(User).where(func.lower(User.email) == login, User.id != user.id)).scalar_one_or_none()
@@ -198,6 +208,8 @@ def setup_account(body: SetupAccountIn, request: Request, db: DB, user: AdminUse
         user.email = login
     user.contact_email = body.contact_email.strip().lower()
     user.password_hash = hash_password(body.new_password)
+    if get_setting(db, FIRST_PASSWORD_KEY) is not None:
+        set_setting(db, FIRST_PASSWORD_KEY, None)
     keep = token_hash(request.cookies.get(COOKIE, ""))
     db.execute(delete(AuthSession).where(AuthSession.user_id == user.id, AuthSession.token_hash != keep))
     audit(db, request, user, "password_changed", login, via="setup")
@@ -209,7 +221,7 @@ def setup_account(body: SetupAccountIn, request: Request, db: DB, user: AdminUse
 def setup_install(body: SetupInstallIn, request: Request, db: DB, user: AdminUser) -> dict[str, Any]:
     """Installs the mail services with the chosen server name and web access, as a job
     with live steps and log. Port 8080 keeps answering until the wizard is finished."""
-    if verify_password(user.password_hash, DEFAULT_PASSWORD):
+    if _first_password(db, user):
         raise HTTPException(status.HTTP_409_CONFLICT, "change_password_first")
     job = ctl.call("setup", "install", "--stdin", input=body.model_dump_json(), timeout=60)
     audit(db, request, user, "system.setup_install", body.hostname, job=job.get("id"), web_mode=body.web.mode)

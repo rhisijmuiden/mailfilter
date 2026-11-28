@@ -91,6 +91,8 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--language", choices=["en", "nl"], default="en")
     c.add_argument("--contact-email", default="", help="where password reset links go (login without @)")
     c.add_argument("--password-stdin", action="store_true", help="read the password from stdin instead of generating one")
+    c.add_argument("--first-password", action="store_true",
+                   help="a one-time password for the setup wizard: its first step asks for a new one")
     s = sub.add_parser("set-password")
     s.add_argument("email")
     s.add_argument("--password-stdin", action="store_true", help="read the password from stdin instead of generating one")
@@ -298,8 +300,13 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             contact = args.contact_email.strip().lower()
             contact = contact if "@" in contact and not contact.endswith(".localdomain") else None
+            pw_hash = hash_password(password)
             db.add(User(email=email, name=args.name, role="admin", language=args.language, contact_email=contact,
-                        password_hash=hash_password(password)))
+                        password_hash=pw_hash))
+            if getattr(args, "first_password", False):
+                from .settings_store import set_setting
+
+                set_setting(db, "setup.first_password_hash", pw_hash)
         else:
             if not user:
                 print(f"No user {email}", file=sys.stderr)

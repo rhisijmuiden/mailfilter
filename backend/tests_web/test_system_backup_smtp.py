@@ -260,3 +260,33 @@ def test_setup_wizard(admin, customer, ctl, tmp_path, monkeypatch):
     assert admin.get("/api/system/setup").json()["phase"] == "configure"
     assert admin.post("/api/system/setup/finish").json()["pending"] is False
     assert admin.get("/api/system/info").json()["setup_pending"] is False
+
+
+def test_setup_one_time_password(admin, ctl, tmp_path, monkeypatch):
+    """The installer's random first password (create-admin --first-password) counts as the
+    first password: the wizard asks for a new one before the install."""
+    from conftest import PASSWORD
+    from mailfilter.db import session
+    from mailfilter.models import User
+    from mailfilter.settings_store import get_setting, set_setting
+    from sqlalchemy import select
+
+    etc = ctl / "etc/mailfilter"
+    (etc / "mailfilter.env").write_text("MF_HOSTNAME=mailfilter.localdomain\nMF_ADMIN_EMAIL=admin@mailfilter.localdomain\n")
+    (etc / "setup-wizard-pending").write_text("")
+    (etc / "setup-install-pending").write_text("")
+    with session() as db:
+        user = db.execute(select(User).where(User.email == "admin@rhis.nl")).scalar_one()
+        set_setting(db, "setup.first_password_hash", user.password_hash)
+        db.commit()
+    assert admin.get("/api/system/setup").json()["default_password"] is True
+    install = {"hostname": "mf01.example.nl", "admin_email": "it@example.nl", "web": {"mode": "internal", "port": 8443}}
+    assert admin.put("/api/system/setup/install", json=install).status_code == 409
+    # The same one-time password again is not a new password
+    same = {"username": "admin", "contact_email": "it@example.nl", "new_password": PASSWORD}
+    assert admin.put("/api/system/setup/account", json=same).status_code == 400
+    new = {**same, "new_password": "a-good-password-1"}
+    assert admin.put("/api/system/setup/account", json=new).status_code == 200
+    assert admin.get("/api/system/setup").json()["default_password"] is False
+    with session() as db:
+        assert get_setting(db, "setup.first_password_hash") is None
