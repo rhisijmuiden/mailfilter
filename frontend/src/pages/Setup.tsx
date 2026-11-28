@@ -1,5 +1,5 @@
 // First-time setup wizard, on http://<server>:8080/ after a fresh install or the Proxmox
-// template (login admin / Mailfilter). First the admin's own login and two-factor login,
+// template (login admin and a one-time password, or admin / Mailfilter in the template). First the admin's own login and two-factor login,
 // then the server name and web access, then "Install" sets up the mail services with live
 // steps and log. After that the normal pages for modules, domains, relay, e-mail sending
 // and backups follow, and "Finish setup" closes port 8080.

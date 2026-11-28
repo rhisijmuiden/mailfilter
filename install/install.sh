@@ -7,7 +7,8 @@
 #   sudo /opt/mailfilter/install/install.sh
 #
 # Without options it installs the software and starts the setup in the web interface:
-# open http://<this server>:8080/ and log in as admin / Mailfilter. The wizard there
+# open http://<this server>:8080/ and log in as admin with the one-time password it prints
+# (the Proxmox template uses admin / Mailfilter). The wizard there
 # chooses the server name, web access, modules and domains, and finishes the install
 # with live progress. With options (--hostname ...) it installs everything at once.
 # Run with --help for all options. Safe to run again: it re-applies the
@@ -30,7 +31,8 @@ usage() {
 Usage: install.sh [options]
 
   Without options: install the software and continue in the web interface on port 8080
-  (login admin / Mailfilter). On a server that is already set up it re-applies the settings.
+  (login admin and a one-time password that the installer prints). On a server that is
+  already set up it re-applies the settings.
 
   --setup                 Only that first part: software, database and web interface for the
                           setup wizard; mail services stay off until the wizard installs them
@@ -59,8 +61,8 @@ Usage: install.sh [options]
   --web-cert FILE         Own certificate (PEM, full chain) for --web-mode internal
   --web-key FILE          Its private key
   --admin-login NAME      User name of the first web admin (default: admin)
-  --admin-password-stdin  Read the first admin's password from stdin (default: Mailfilter;
-                          the setup wizard asks for a new one)
+  --admin-password-stdin  Read the first admin's password from stdin (default: a random
+                          one-time password; the setup wizard asks for a new one)
   --image                 Prepare a generic image (the Proxmox LXC template): --setup without an
                           admin account; the first boot makes it (appliance/firstboot.sh)
   --skip-certificate      Do not request a Let's Encrypt certificate (DNS not ready yet)
@@ -128,7 +130,13 @@ if [[ $SETUP == 1 ]]; then
   WEB_MODE=http; WEB_PORT=8080; WEB_FROM=(); TRUSTED_PROXIES=(); WEB_LISTEN_V4=""; WEB_LISTEN_V6=""
   WEB_FROM_ASKED=1; SKIP_CERT=1
   [[ -n $ADMIN_LOGIN ]] || ADMIN_LOGIN="admin"
-  [[ -n $ADMIN_PASSWORD ]] || ADMIN_PASSWORD=Mailfilter
+  # A random one-time password: a bare server is often directly on the internet, and the
+  # wizard on port 8080 is open until the setup is finished. The Proxmox template's first
+  # boot passes its own (admin / Mailfilter) with --admin-password-stdin.
+  if [[ -z $ADMIN_PASSWORD ]]; then
+    ADMIN_PASSWORD=$(head -c 96 /dev/urandom | base64 | tr -dc 'A-HJ-NP-Za-km-z2-9' | cut -c1-16)
+    ADMIN_PASSWORD=${ADMIN_PASSWORD:0:4}-${ADMIN_PASSWORD:4:4}-${ADMIN_PASSWORD:8:4}-${ADMIN_PASSWORD:12:4}
+  fi
   WEB_MODE_WARNED=1
   if [[ $IMAGE == 0 && -f $MF_ETC/mailfilter.env && ! -f $MF_ETC/setup-install-pending ]]; then
     die "This server is already set up. Run the installer without --setup to re-apply its settings."
@@ -651,7 +659,8 @@ if [[ $SETUP == 1 ]]; then
     echo "  Password:  $(cat "$MF_ETC/initial-admin-password")"
   fi
   echo
-  echo "The wizard asks for a new password first. Forgot it later? Run: mailfilter reset-password"
+  echo "The wizard asks for a new password first. The first password is also in $MF_ETC/initial-admin-password"
+  echo "until the setup is finished. Forgot it later? Run: mailfilter reset-password"
   if [[ -f $MF_ETC/appliance ]]; then bash "$MF_SRC/appliance/issue.sh" || true; fi
   exit 0
 fi
