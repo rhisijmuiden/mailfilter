@@ -214,8 +214,9 @@ th[aria-sort="ascending"] svg, th[aria-sort="descending"] svg { opacity: 1; colo
 .content { padding-bottom: 40px; }
 .preview-powered .powered-by { position: static; }
 
-/* Neutral default logo (no own logo uploaded under System > Branding). */
-.default-logo { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); }
-.default-logo .mark { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); flex: none; }
-.default-logo .mark svg { width: 18px; height: 18px; }
-.default-logo .word { font-weight: 750; font-size: 18px; letter-spacing: -.01em; line-height: 1.1; }
+/* Default logo (no own logo uploaded under System > Branding): mark + word in Archivo Expanded. */
+.default-logo { display: inline-flex; align-items: center; gap: 11px; color: var(--ink); }
+.brand .default-logo svg.mf-mark, .default-logo svg.mf-mark { width: 34px; height: 34px; flex: none; display: block; }
+.default-logo .word { font-weight: 700; font-size: 18px; font-stretch: 125%; letter-spacing: .01em; line-height: 1.1; }
+/* Login: a soft glow in the accent colour behind the form. */
+.login-bg { background: radial-gradient(640px 360px at 50% 32%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%), var(--surface); }

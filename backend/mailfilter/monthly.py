@@ -338,7 +338,7 @@ TEXT = {
 }
 
 # Neutral mail colours; header and buttons follow the branding (see branding.py).
-NACHT, KORAAL, WOLK, MUTED, LINE = "#0F172A", "#F97316", "#F8FAFC", "#475569", "#E2E8F0"
+NACHT, KORAAL, WOLK, MUTED, LINE = "#0B1020", "#F97316", "#F7F8FC", "#4A5470", "#E3E7F0"
 GOOD, BAD = "#1F8A5B", "#B8392A"
 
 

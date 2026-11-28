@@ -18,7 +18,7 @@ from . import events, paths
 from .util import CtlError, iso, now, read_json, write_json
 
 JOB_ID = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[a-z0-9]{6}$")
-KINDS = {"update", "backup", "restore", "remote_sync", "web", "setup", "setup_finish", "firewall", "firewall_rollback"}
+KINDS = {"update", "backup", "restore", "remote_sync", "web", "setup", "setup_finish", "task", "firewall", "firewall_rollback"}
 EVENT_NAMES = {"remote_sync": "remote"}  # job kind -> event name prefix
 KEEP_JOBS = 100
 
@@ -166,6 +166,22 @@ def run_job(job_id: str) -> dict:
     job.save()
     lock.close()
     ok = data["state"] == "done"
+    extra = _task_report(data) if data["kind"] == "task" else {}
     events.emit(f"{EVENT_NAMES.get(data['kind'], data['kind'])}.{'succeeded' if ok else 'failed'}", ok,
-                data["message"], log=job.log, job=job.id, kind=data["kind"], params=data["params"])
+                data["message"], log=job.log, job=job.id, kind=data["kind"], params=data["params"], **extra)
     return data
+
+
+def _task_report(data: dict) -> dict:
+    """What the status mail of a scheduled task needs: the result, and the end of the log when it failed."""
+    from .tasks import config
+
+    result = dict(data.get("result") or {})
+    if "packages" in result:
+        result["packages"] = result["packages"][:100]
+    task = (data.get("params") or {}).get("task")
+    notify = result.get("notify") or (config().get(task) or {}).get("notify", "always")
+    out = {"result": result, "notify": notify, "started": data.get("started"), "finished": data.get("finished")}
+    if data["state"] != "done":
+        out["log_tail"] = log_text(data["id"], tail=40)
+    return out

@@ -26,6 +26,9 @@ Names:
   update.succeeded / update.failed
   firewall.succeeded / firewall.failed   a firewall change from the web interface
   firewall.rolled_back                   an unconfirmed firewall change was undone by the timer
+  task.succeeded / task.failed           scheduled task (params.task: app_update, os_update, os_dist_upgrade);
+                                         adds "result", "notify" (always|failure|never), "started",
+                                         "finished" and, when it failed, "log_tail"
 """
 from __future__ import annotations
 

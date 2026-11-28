@@ -499,11 +499,15 @@ install -d -m 0700 /var/lib/mailfilterctl /var/backups/mailfilter
 install -d -m 0755 -o root -g root "$MF_ETC/hooks.d"
 install -m 0644 "$TPL/systemd/mailfilter-backup.service" /etc/systemd/system/mailfilter-backup.service
 install -m 0644 "$TPL/systemd/mailfilter-backup.timer" /etc/systemd/system/mailfilter-backup.timer
+install -m 0644 "$TPL/systemd/mailfilter-tasks.service" /etc/systemd/system/mailfilter-tasks.service
+install -m 0644 "$TPL/systemd/mailfilter-tasks.timer" /etc/systemd/system/mailfilter-tasks.timer
 install -m 0440 "$TPL/sudoers-mailfilterctl" /etc/sudoers.d/mailfilterctl
 visudo -cqf /etc/sudoers.d/mailfilterctl || { rm -f /etc/sudoers.d/mailfilterctl; die "sudoers rule for mailfilterctl is invalid"; }
 run systemctl daemon-reload
 # Writes the timer schedule from $MF_ETC/backup.json (created with defaults on first run)
 run /usr/local/sbin/mailfilterctl backup schedule
+# Scheduled tasks (System > Scheduled tasks): app update, apt upgrade, apt dist-upgrade
+run systemctl enable --now mailfilter-tasks.timer
 head -1 "$MF_SRC/VERSION" >"$MF_ETC/version" 2>/dev/null || echo "0.0.0" >"$MF_ETC/version"
 git -c safe.directory="$MF_SRC" -C "$MF_SRC" rev-parse --abbrev-ref HEAD 2>/dev/null >"$MF_ETC/branch" || echo "test" >"$MF_ETC/branch"
 ok "Version $(cat "$MF_ETC/version") ($(cat "$MF_ETC/branch")), daily backup at $(jq -r .time "$MF_ETC/backup.json") to /var/backups/mailfilter"
@@ -530,7 +534,7 @@ fi
 step "Self-test"
 FAILED=0
 for s in unbound postfix rspamd clamav-daemon redis-server dovecot postgresql nftables fail2ban crowdsec caddy mailfilter-tracer mailfilter-web \
-         mailfilter-backup.timer mailfilter-abuse.timer mailfilter-notify.timer mailfilter-cluster.timer mailfilter-archive.timer \
+         mailfilter-backup.timer mailfilter-tasks.timer mailfilter-abuse.timer mailfilter-notify.timer mailfilter-cluster.timer mailfilter-archive.timer \
          mailfilter-blacklist.timer mailfilter-dkim-rotate.timer mailfilter-quarantine-report.timer mailfilter-monthly-report.timer; do
   [[ $s == caddy && $WEB_MODE == public && $HAVE_CERT == 0 ]] && continue
   if systemctl is-active -q "$s"; then ok "$s"; else warn "$s is not running"; FAILED=1; fi

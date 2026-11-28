@@ -36,7 +36,7 @@ export default function Login() {
     },
   });
   return (
-    <div style={{ minHeight: "100%", display: "grid", placeItems: "center", padding: 16 }}>
+    <div className="login-bg" style={{ minHeight: "100%", display: "grid", placeItems: "center", padding: 16 }}>
       <div style={{ width: "min(400px,100%)", display: "flex", flexDirection: "column", gap: 20 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div className="brand" style={{ padding: 0 }}>
