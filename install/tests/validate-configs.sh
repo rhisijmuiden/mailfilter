@@ -17,8 +17,8 @@ apt-get update -qq
 # FTP/FTPS tests need pyftpdlib as a test server; they run in the mailfilterctl CI job with the PyPI release,
 # because the Debian package hangs on repeated TLS logins. SFTP and encryption are tested here on Debian 13.
 apt-get install -y -qq --no-install-recommends postfix postfix-lmdb postfix-ldap rspamd dovecot-core dovecot-imapd unbound dns-root-data caddy nftables ssl-cert ca-certificates python3 \
-  sudo systemd python3-pytest zstd git gnupg openssh-client openssh-server >/dev/null
-echo "Versions: $(dpkg-query -W -f='${Package} ${Version}, ' postfix rspamd dovecot-core caddy unbound nftables)"
+  sudo systemd python3-pytest zstd git gnupg openssh-client openssh-server fail2ban python3-systemd >/dev/null
+echo "Versions: $(dpkg-query -W -f='${Package} ${Version}, ' postfix rspamd dovecot-core caddy unbound nftables fail2ban)"
 
 fail=0
 check() { local name=$1; shift; if "$@" >/tmp/check.out 2>&1; then echo "PASS $name"; else echo "FAIL $name"; sed 's/^/     /' /tmp/check.out | head -40; fail=1; fi; }
@@ -139,6 +139,20 @@ check "firewall opens 8443" grep -q "80, 8443" /tmp/web-rules.internal8443
 check "internal mode does not use Let's Encrypt" bash -c '! grep -q letsencrypt /tmp/Caddyfile.internal && grep -q "issuer internal" /tmp/Caddyfile.internal'
 render "$TPL/caddy/Caddyfile.acme" /tmp/Caddyfile.acme
 check "caddy validate (acme)" caddy validate --config /tmp/Caddyfile.acme --adapter caddyfile
+
+# Security > Firewall: the rules and fail2ban settings that mailfilterctl writes (ops/mailfilterctl/firewall.py)
+for WEB_MODE in public internal proxy http; do
+  printf 'MF_WEB_MODE=%s\nMF_WEB_PORT=8443\nMF_WEB_FROM=192.168.10.0/24 2001:db8:2::/48\nMF_TRUSTED_PROXIES=10.0.0.5\n' "$WEB_MODE" >/etc/mailfilter/mailfilter.env
+  check "firewall rules ($WEB_MODE web access)" bash -c "MF_NFT_CONF=/tmp/fw.$WEB_MODE.nft MF_FIREWALL_DRYRUN=1 MF_STATE=/tmp/fw-state python3 '$SRC/ops/bin/mailfilterctl' firewall reload --seed-management 198.51.100.0/24 >/dev/null && nft -c -f /tmp/fw.$WEB_MODE.nft"
+  rm -f /etc/mailfilter/firewall.json
+done
+MF_FIREWALL_DRYRUN=1 MF_NFT_CONF=/tmp/fw.f2b.nft MF_STATE=/tmp/fw-state python3 "$SRC/ops/bin/mailfilterctl" firewall reload >/dev/null
+rm -f /etc/mailfilter/firewall.json
+check "fail2ban accepts the Mailfilter jails" fail2ban-client -t
+check "fail2ban: web login" bash -c "fail2ban-regex 'Nov 28 12:00:00 mf uvicorn[812]: mailfilter-auth: login failed from 203.0.113.5' /etc/fail2ban/filter.d/mailfilter-web.conf | grep -q '1 matched'"
+check "fail2ban: SMTP AUTH" bash -c "fail2ban-regex 'Nov 28 12:00:00 mf postfix/submission/smtpd[9]: warning: unknown[198.51.100.9]: SASL LOGIN authentication failed: UGFzc3dvcmQ6' /etc/fail2ban/filter.d/mailfilter-smtp-auth.conf | grep -q '1 matched'"
+check "fail2ban: SSH (sshd-session)" bash -c "fail2ban-regex 'Nov 28 12:00:00 mf sshd-session[9]: Failed password for root from 192.0.2.77 port 4242 ssh2' /etc/fail2ban/filter.d/mailfilter-sshd.conf | grep -q '1 matched'"
+rm -f /etc/mailfilter/mailfilter.env
 
 MF_SRC=/opt/mailfilter
 render "$TPL/mailfilterctl.wrapper" /usr/local/sbin/mailfilterctl 0755

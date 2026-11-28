@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
@@ -132,6 +133,13 @@ def _start_session(user: User, request: Request, response: Response, db, method:
     return me_out(user, db)
 
 
+def _log_failure(kind: str, ip: str) -> None:
+    """One line in the journal for the firewall's automatic bans (fail2ban jail mailfilter-web).
+    Only the address: nothing the visitor typed ends up in this line."""
+    if ip and ip != "?":
+        print(f"mailfilter-auth: {kind} failed from {ip}", file=sys.stderr, flush=True)
+
+
 @router.post("/login", response_model=MeOut | ChallengeOut)
 def login(body: LoginIn, request: Request, response: Response, db: DB) -> MeOut | ChallengeOut:
     email = body.email.strip().lower()
@@ -141,6 +149,7 @@ def login(body: LoginIn, request: Request, response: Response, db: DB) -> MeOut 
     user = db.execute(select(User).where(func.lower(User.email) == email)).scalar_one_or_none()
     if not verify_password(user.password_hash if user else None, body.password) or not user or not user.is_active:
         login_throttle.fail(f"ip:{ip}", f"user:{email}")
+        _log_failure("login", ip)
         audit(db, request, user, "login_failed", email)
         db.commit()
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "bad_credentials")
@@ -168,6 +177,7 @@ def login_two_factor(body: TwoFactorLoginIn, request: Request, response: Respons
     left = len(user.recovery_codes or [])
     if not twofactor.verify_user_code(user, body.code):
         login_throttle.fail(f"ip:{ip}", key)
+        _log_failure("2fa", ip)
         audit(db, request, user, "login_2fa_failed", user.email)
         db.commit()
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "bad_code")

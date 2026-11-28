@@ -153,30 +153,22 @@ web_firewall_rules() {
   esac
 }
 
-# configure_firewall: nftables with mail ports, the web interface (per mode) and SSH.
+# configure_firewall: nftables and the automatic bans (fail2ban), rendered by
+# `mailfilterctl firewall reload` (ops/mailfilterctl/firewall.py) from /etc/mailfilter/firewall.json
+# and the ports on this server: mail, extra relay ports, the web interface (mode and port from
+# mailfilter.env, so write that first), the setup wizard, SSH (sshd -T) and module drop-ins.
+# Security > Firewall in the web interface manages it after the install. On a first install
+# --ssh-from becomes the management networks, plus the address of this SSH session.
 configure_firewall() {
-  local n cur
-  MGMT_V4=(); MGMT_V6=()
-  for n in "${SSH_FROM[@]}"; do if is_ipv6 "$n"; then MGMT_V6+=("$n"); else MGMT_V4+=("$n"); fi; done
-  MGMT_V4_ELEMENTS=""; MGMT_V6_ELEMENTS=""
-  [[ ${#MGMT_V4[@]} -gt 0 ]] && MGMT_V4_ELEMENTS="elements = { $(IFS=,; echo "${MGMT_V4[*]}") }"
-  [[ ${#MGMT_V6[@]} -gt 0 ]] && MGMT_V6_ELEMENTS="elements = { $(IFS=,; echo "${MGMT_V6[*]}") }"
-  if [[ ${#SSH_FROM[@]} -gt 0 ]]; then
-    SSH_RULES=$'    ip saddr @mgmt_v4 tcp dport 22 accept comment "SSH from management"\n    ip6 saddr @mgmt_v6 tcp dport 22 accept comment "SSH from management"'
-    # Never lock out the session running this installer
-    if [[ -n ${SSH_CLIENT:-} ]]; then
-      cur=${SSH_CLIENT%% *}
-      if is_ipv6 "$cur"; then SSH_RULES+=$'\n'"    ip6 saddr $cur tcp dport 22 accept comment \"Installer session\""
-      else SSH_RULES+=$'\n'"    ip saddr $cur tcp dport 22 accept comment \"Installer session\""; fi
-    fi
-  else
-    SSH_RULES='    tcp dport 22 accept comment "SSH (open, guarded by CrowdSec)"'
-  fi
-  web_firewall_rules
-  render "$TPL/nftables/nftables.conf" /etc/nftables.conf 0755
-  run nft -c -f /etc/nftables.conf
+  local args=(firewall reload) n
+  for n in "${SSH_FROM[@]}"; do args+=(--seed-management "$n"); done
+  [[ -n ${SSH_CLIENT:-} ]] && args+=(--keep-ip "${SSH_CLIENT%% *}")
+  install -d -m 0755 "$MF_ETC/firewall.d"
+  run env MF_ETC="$MF_ETC" python3 -B -E -s "$MF_SRC/ops/bin/mailfilterctl" "${args[@]}"
   run systemctl enable nftables
-  run systemctl restart nftables
+  if systemctl list-unit-files fail2ban.service >/dev/null 2>&1; then
+    run systemctl enable fail2ban
+  fi
 }
 
 # web_certificate: the Let's Encrypt certificate, only when directly on the internet.
