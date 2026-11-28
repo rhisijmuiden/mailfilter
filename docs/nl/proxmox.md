@@ -48,47 +48,35 @@ Zorg dat *Options › Features › nesting* aan staat (Proxmox doet dat bij nieu
 
 ## 4. Eerste start
 
-De eerste start duurt een paar minuten: de container maakt zijn eigen wachtwoorden en sleutels, zet de database klaar en downloadt de virusdefinities. Er wordt niets gevraagd. Open de **Console** van de container; als hij klaar is staat er:
+De eerste start duurt ongeveer een minuut en heeft geen internet nodig: de container maakt zijn eigen wachtwoorden en sleutels en opent de installatiewizard. Er wordt niets gevraagd, en de maildiensten blijven uit tot de wizard ze installeert. Open de **Console** van de container; als hij klaar is staat er:
 
 ```
   RHIS Mailfilter  (1.1.0)
   ------------------------------------------------------------
-  Web interface:
-    https://192.168.1.50/
+  Setup (open in your browser):
+    http://192.168.1.50:8080/
 
   Username:  admin
-  Password:  Xk3vR8...
+  Password:  Mailfilter
 
   Log in and follow the setup wizard.
 ```
 
-Druk in de console op Enter als er nog *being prepared* staat. Na inloggen als root zie je dezelfde tekst.
-
-Open het adres in je browser. Het certificaat maakt de server zelf, dus de browser waarschuwt één keer; accepteer dat (of stap in de wizard later over op Let's Encrypt).
-
-**Een andere poort dan 443?** Zet vóór de eerste start `WEB_PORT=8443` in `/etc/mailfilter/appliance.conf` van de container, op de Proxmox-host:
-
-```bash
-pct create ...           # zonder --start
-pct mount 105 && echo WEB_PORT=8443 > /var/lib/lxc/105/rootfs/etc/mailfilter/appliance.conf && pct unmount 105
-pct start 105
-```
-
-Later wijzigen kan ook onder **Systeem › Webtoegang** (modus *Achter een firewall of in een DMZ*, veld *Poort*).
+Druk in de console op Enter als er nog *being prepared* staat. Na inloggen als root zie je dezelfde tekst (of met `mailfilter setup-url`).
 
 ## 5. Installatiewizard
 
-Na het inloggen opent de wizard vanzelf. Elke stap is een gewone pagina van de webinterface, dus je kunt een stap overslaan en alles later in het menu wijzigen.
+Open het adres in je browser en log in met **admin** / **Mailfilter**. De wizard opent vanzelf:
 
-1. **Server en login**: de echte hostnaam (bijvoorbeeld `mailfilter01.example.nl`, met een A- en AAAA-record ernaartoe), **je e-mailadres**, dat je login wordt, en **je eigen wachtwoord**. Mailfilter richt daarna mailserver, webserver en certificaten opnieuw in met die naam (een minuut of twee).
-2. **Webtoegang**: direct aan internet? Kies *Direct op internet* voor een Let's Encrypt-certificaat, zodra de hostnaam naar de container wijst en poort 80 bereikbaar is. Achter een firewall of reverse proxy kies je die modus.
-3. **Domeinen**: de domeinen om te filteren, met de mailserver die de schone mail ontvangt.
-4. **Relaytoegang**: de servers die via Mailfilter mail mogen versturen.
-5. **E-mail versturen**: hoe Mailfilter meldingen en rapporten verstuurt; stuur een testbericht.
-6. **Back-ups**: de nachtelijke back-up en een kopie op een andere server (SCP, FTPS of FTP).
-7. **Klaar**: druk op *Instellen afronden*. Het eerste wachtwoord verdwijnt van de console en van de server.
+1. **Je login**: je eigen gebruikersnaam (bijvoorbeeld `admin` of je naam), je e-mailadres voor een vergeten wachtwoord, en **je eigen wachtwoord**.
+2. **Tweestapsaanmelding**: optioneel; aanbevolen als de server direct aan internet hangt. Kan ook later onder *Mijn account*.
+3. **Server**: de echte hostnaam (bijvoorbeeld `mailfilter01.example.nl`, met een A- en AAAA-record ernaartoe) en het e-mailadres voor meldingen.
+4. **Netwerk & webtoegang**: direct aan internet (*Let's Encrypt*, de hostnaam moet hierheen wijzen en poort 80 bereikbaar zijn), achter een firewall of in een DMZ (eigen certificaat), achter een reverse proxy, of gewoon HTTP. Ook het **IPv4- en IPv6-adres** waarop de webinterface luistert en de **poort** (bijvoorbeeld 8443).
+5. **Installeren**: controleer de keuzes en druk op *Installeren*. Elke stap krijgt een statusbolletje (bezig, klaar, waarschuwing, mislukt) en het live log laat zien wat er gebeurt, pakket voor pakket. Dit duurt 5 tot 15 minuten en heeft internet nodig (virusdefinities, CrowdSec, Let's Encrypt).
+6. **Modules**, **Domeinen**, **Relaytoegang**, **E-mail versturen** en **Back-ups**: de gewone pagina's, dus je kunt elke stap overslaan en alles later in het menu wijzigen.
+7. **Klaar**: druk op *Instellen afronden*. Poort 8080 sluit, het eerste wachtwoord verdwijnt van de console, en je gaat verder op het adres uit stap 4.
 
-Ga daarna verder met *Een domein overzetten* in de [installatiehandleiding](installatie.md), en zet tweestapsaanmelding aan onder *Mijn account*.
+Ga daarna verder met *Een domein overzetten* in de [installatiehandleiding](installatie.md).
 
 ## Goed om te weten
 
@@ -101,8 +89,9 @@ Ga daarna verder met *Een domein overzetten* in de [installatiehandleiding](inst
 | PTR | Vraag de eigenaar van het publieke IP-adres om een PTR-record naar de hostnaam. Achter NAT gebruik je het publieke adres in de DNS-toolbox. |
 | Archiefvergrendeling | Een unprivileged container kan gearchiveerde mail niet onveranderbaar maken (`chattr +i`). Mailfilter waarschuwt hiervoor; het archief werkt wel en de hashketen laat elke wijziging nog steeds zien. Vergrendeling nodig? Gebruik een privileged container. |
 | Poort 25 | Achter NAT stuur je poort 25, 465, 587 (en 80/443 voor Let's Encrypt) door naar de container. |
-| Eerste start mislukt | Log op de console in als root, lees `/var/log/mailfilter-install.log`, los de oorzaak op (meestal geen internet) en voer `systemctl restart mailfilter-firstboot` uit. |
-| Wachtwoord vergeten | `/var/lib/mailfilter/venv/bin/mailfilter-admin set-password <login>` geeft een nieuw wachtwoord. |
+| Eerste start mislukt | Log op de console in als root, lees `/var/log/mailfilter-install.log` en voer `systemctl restart mailfilter-firstboot` uit. |
+| Installatiestap mislukt | De wizard toont de stap, de waarschuwingen en het log. Los de oorzaak op (meestal geen internet of DNS) en druk op *Opnieuw proberen*. |
+| Wachtwoord vergeten | *Wachtwoord vergeten?* op de inlogpagina mailt een link. Op de console als root: `mailfilter reset-password`. |
 
 ## Zelf de template bouwen
 

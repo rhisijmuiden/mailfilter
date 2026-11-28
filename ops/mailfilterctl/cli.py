@@ -52,8 +52,12 @@ def _job_setup(job: jobs.Job) -> dict:
     return setup.apply(job.params, log=job.log, step=job.step)
 
 
+def _job_setup_install(job: jobs.Job) -> dict:
+    return setup.install(job.params, log=job.log, step=job.step, detail=job.detail)
+
+
 def _job_setup_finish(job: jobs.Job) -> dict:
-    return setup.finish()
+    return setup.finish(log=job.log)
 
 
 def _job_snmp(job: jobs.Job) -> dict:
@@ -69,7 +73,8 @@ def _job_firewall_rollback(job: jobs.Job) -> dict:
 
 
 jobs.HANDLERS.update(update=_job_update, backup=_job_backup, restore=_job_restore, remote_sync=_job_remote_sync,
-                     web=_job_web, setup=_job_setup, setup_finish=_job_setup_finish, task=tasks.handle,
+                     web=_job_web, setup=_job_setup, setup_install=_job_setup_install,
+                     setup_finish=_job_setup_finish, task=tasks.handle,
                      firewall=_job_firewall, firewall_rollback=_job_firewall_rollback, snmp=_job_snmp)
 
 
@@ -159,6 +164,9 @@ def build_parser() -> argparse.ArgumentParser:
     ss.add_argument("set", nargs="*", metavar="KEY=VALUE")
     ss.add_argument("--stdin", action="store_true", help="read the settings as JSON from stdin")
     ss.add_argument("--wait", action="store_true")
+    si = su.add_parser("install", help="the full install with the wizard's choices (JSON on stdin: hostname, admin_email, web)")
+    si.add_argument("--stdin", action="store_true", help="read the settings as JSON from stdin")
+    si.add_argument("--wait", action="store_true")
     # A job, because it changes /etc (the web interface itself runs with a read-only /etc)
     sf = su.add_parser("finish", help="close the wizard")
     sf.add_argument("--wait", action="store_true")
@@ -288,6 +296,9 @@ def dispatch(a) -> object:
             return setup.show()
         if a.action == "finish":
             return _launch("setup_finish", {}, a.wait)
+        if a.action == "install":
+            a.set = []
+            return _launch("setup_install", setup.validate_install(_params(a)), a.wait)
         return _launch("setup", setup.validate(_params(a)), a.wait)
     if a.cmd == "snmp":
         if a.action == "status":

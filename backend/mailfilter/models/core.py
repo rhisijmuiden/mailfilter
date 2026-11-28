@@ -45,7 +45,10 @@ class Domain(Base):
 class User(Base):
     __tablename__ = "app_user"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # The login: an e-mail address, or a plain user name such as "admin"
     email: Mapped[str] = mapped_column(String(320), unique=True)
+    # Where password reset links go when the login is not an e-mail address
+    contact_email: Mapped[str | None] = mapped_column(String(320), nullable=True)
     name: Mapped[str] = mapped_column(String(200), default="")
     password_hash: Mapped[str] = mapped_column(Text)
     # "admin" sees and manages everything; "customer" only sees its own domains;
@@ -63,6 +66,13 @@ class User(Base):
     recovery_codes: Mapped[list] = mapped_column(JSONB, default=list)
     reseller_id: Mapped[int | None] = mapped_column(
         ForeignKey("billing_reseller.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    @property
+    def reset_address(self) -> str | None:
+        """Where a password reset link goes: the login itself, or the contact address."""
+        if self.contact_email:
+            return self.contact_email
+        return self.email if "@" in self.email else None
 
     @property
     def two_factor_enabled(self) -> bool:

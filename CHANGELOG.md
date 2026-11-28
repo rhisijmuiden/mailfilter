@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Setup in the web interface
+- The installer without options (and the Proxmox template's first start) only installs the software and opens a setup wizard on `http://<server>:8080/`, login **admin** / **Mailfilter**. The mail services stay off until the wizard installs them.
+- The wizard: own user name and password, optional two-factor login (recommended directly on the internet), server name, network & web access, then **Install** with a status dot per step, warnings and a live log, then modules, domains, relay access, e-mail sending and backups. *Finish setup* closes port 8080.
+- The Proxmox template's first start no longer needs internet and takes about a minute; its output no longer goes to the console (which could stall the container).
+- Packages that are already there are not fetched again, so the template installs without the Debian mirrors.
+- CrowdSec's local API moves from 127.0.0.1:8080 to 127.0.0.1:8180, so it no longer clashes with the setup wizard or the web interface on port 8080 (proxy and http mode).
+
+### Network & web access
+- IPv4 and IPv6 listen address of the web interface (an address, all or none) and its port, under System › Network & web access, in the wizard and as `--web-listen-v4` / `--web-listen-v6`.
+
+### Logins
+- Admin logins can be a plain user name (default `admin`) with a separate e-mail address for password resets (My account).
+- *Forgot your password?* on the login page mails a reset link (one hour, once; every session is logged out).
+- New shell command `mailfilter`: `reset-password [login]`, `reset-2fa`, `users`, `status`, `setup-url`, `update`.
+
 ### System status and SNMP
 - New page Overview › System status: CPU, load, memory, swap, disk space, disk I/O, network, mail queue, database size and services, live and as graphs (1 hour to 30 days), measured every minute by `mailfilter-sysstats.timer`.
 - New page System › SNMP: SNMPv2c communities and SNMPv3 users (SHA-2, AES), allowed sources, listen addresses and port; SNMPv1 is never answered. The port is registered with the firewall module.

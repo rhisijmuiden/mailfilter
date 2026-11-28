@@ -1,18 +1,19 @@
 # Proxmox LXC template: finishes the install at the first start of a new container
-# (own passwords and keys, admin login, virus definitions). Runs once.
+# (own passwords and keys, the first login, the setup wizard on port 8080). Runs once.
+# Output goes to the journal only: the console shows the address (appliance/issue.sh).
 [Unit]
 Description=Mailfilter first boot setup
 ConditionPathExists=/etc/mailfilter/appliance-firstboot-pending
 Wants=network-online.target
-After=network-online.target postgresql.service
+After=network.target postgresql.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/opt/mailfilter/appliance/firstboot.sh
-TimeoutStartSec=0
-StandardOutput=journal+console
-StandardError=journal+console
+TimeoutStartSec=15min
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target

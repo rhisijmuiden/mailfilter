@@ -16,6 +16,8 @@ import { ROUTES } from "./routes";
 import "./styles/index.css";
 
 const ReportAction = lazy(() => import("./pages/ReportAction"));
+const ForgotPassword = lazy(() => import("./pages/PasswordReset").then((m) => ({ default: m.ForgotPassword })));
+const ResetPassword = lazy(() => import("./pages/PasswordReset").then((m) => ({ default: m.ResetPassword })));
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
@@ -41,19 +43,19 @@ function App() {
   );
 }
 
-// The links in the daily quarantine report work without logging in.
+// The links in the daily quarantine report and the forgotten-password pages work without logging in.
 function Root() {
   useApplyBranding(useBranding());
-  const m = window.location.pathname.match(/^\/report\/([^/]+)$/);
+  const path = window.location.pathname;
+  const m = path.match(/^\/report\/([^/]+)$/);
+  const resetToken = path === "/reset-password" ? new URLSearchParams(window.location.search).get("token") : null;
+  const page = m ? <ReportAction token={decodeURIComponent(m[1]!)} />
+    : path === "/forgot-password" ? <ForgotPassword />
+    : resetToken ? <ResetPassword token={resetToken} />
+    : null;
   return (
     <>
-      {m ? (
-        <Suspense fallback={<Loading />}>
-          <ReportAction token={decodeURIComponent(m[1]!)} />
-        </Suspense>
-      ) : (
-        <App />
-      )}
+      {page ? <Suspense fallback={<Loading />}>{page}</Suspense> : <App />}
       {/* Fixed on every page, also before login. Not a setting: see LICENSE. */}
       <PoweredBy />
     </>

@@ -109,7 +109,7 @@ export default function Login() {
             <button className="btn primary" type="submit" disabled={m.isPending} style={{ justifyContent: "center" }}>
               {m.isPending ? t("login.busy") : t("login.submit")}
             </button>
-            <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>{t("login.forgot")}</p>
+            <a className="muted" href="/forgot-password" style={{ fontSize: 12.5, alignSelf: "flex-start" }}>{t("login.forgot")}</a>
           </div>
         </form>
         )}

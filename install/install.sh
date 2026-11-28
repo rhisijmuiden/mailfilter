@@ -6,6 +6,10 @@
 #   git clone https://github.com/rhisijmuiden/mailfilter.git /opt/mailfilter
 #   sudo /opt/mailfilter/install/install.sh
 #
+# Without options it installs the software and starts the setup in the web interface:
+# open http://<this server>:8080/ and log in as admin / Mailfilter. The wizard there
+# chooses the server name, web access, modules and domains, and finishes the install
+# with live progress. With options (--hostname ...) it installs everything at once.
 # Run with --help for all options. Safe to run again: it re-applies the
 # configuration and keeps existing keys, passwords and lists.
 set -Eeuo pipefail
@@ -25,6 +29,12 @@ usage() {
   cat <<'EOF'
 Usage: install.sh [options]
 
+  Without options: install the software and continue in the web interface on port 8080
+  (login admin / Mailfilter). On a server that is already set up it re-applies the settings.
+
+  --setup                 Only that first part: software, database and web interface for the
+                          setup wizard; mail services stay off until the wizard installs them
+
   --hostname NAME         Full host name of this server, e.g. mailfilter01.rhis.nl
   --admin-email ADDRESS   Where alerts and Let's Encrypt notices go
   --domain DOMAIN         First domain to filter, e.g. rhis.nl (optional)
@@ -43,13 +53,16 @@ Usage: install.sh [options]
   --web-url URL           Address users open, on the reverse proxy (--web-mode proxy)
   --web-port PORT         Port of the web interface: HTTPS port for --web-mode internal (default 443),
                           HTTP port for proxy (default 8080) or http (default 80)
+  --web-listen-v4 ADDR    IPv4 address the web interface listens on ("all" or "none"; default all)
+  --web-listen-v6 ADDR    IPv6 address the web interface listens on ("all" or "none"; default all)
   --web-from CIDR         Only allow the web interface from here (internal and http). Repeatable
   --web-cert FILE         Own certificate (PEM, full chain) for --web-mode internal
   --web-key FILE          Its private key
-  --admin-login NAME      Login of the first web admin (default: the --admin-email address)
-  --image                 Prepare a generic image (the Proxmox LXC template): no host name,
-                          admin account, certificate or virus definitions yet. These follow
-                          at the first boot (appliance/firstboot.sh)
+  --admin-login NAME      User name of the first web admin (default: admin)
+  --admin-password-stdin  Read the first admin's password from stdin (default: Mailfilter;
+                          the setup wizard asks for a new one)
+  --image                 Prepare a generic image (the Proxmox LXC template): --setup without an
+                          admin account; the first boot makes it (appliance/firstboot.sh)
   --skip-certificate      Do not request a Let's Encrypt certificate (DNS not ready yet)
   --non-interactive       Never ask questions; fail when a required value is missing
   --reconfigure           Re-apply everything with the settings saved by the previous
@@ -60,23 +73,29 @@ EOF
 
 RELAY_NETS=(); RELAY_PORTS=(); SSH_FROM=(); SKIP_CERT=0; NONINTERACTIVE=0; RECONFIGURE=0
 WEB_MODE=""; WEB_PORT=""; WEB_URL=""; TRUSTED_PROXIES=(); WEB_FROM=(); WEB_CERT_IN=""; WEB_KEY_IN=""
-HOSTNAME_FQDN=""; ADMIN_EMAIL=""; ADMIN_LOGIN=""; FIRST_DOMAIN=""; FIRST_DEST=""; IMAGE=0
+HOSTNAME_FQDN=""; ADMIN_EMAIL=""; ADMIN_LOGIN=""; FIRST_DOMAIN=""; FIRST_DEST=""; IMAGE=0; SETUP=0
+WEB_LISTEN_V4=""; WEB_LISTEN_V6=""; ADMIN_PASSWORD=""; ADMIN_PASSWORD_STDIN=0; NO_ARGS=0
+[[ $# -eq 0 ]] && NO_ARGS=1
 while [[ $# -gt 0 ]]; do
   case $1 in
     --hostname) HOSTNAME_FQDN=$2; shift 2 ;;
     --admin-email) ADMIN_EMAIL=$2; shift 2 ;;
     --admin-login) ADMIN_LOGIN=$2; shift 2 ;;
-    --image) IMAGE=1; NONINTERACTIVE=1; SKIP_CERT=1; shift ;;
+    --image) IMAGE=1; SETUP=1; NONINTERACTIVE=1; SKIP_CERT=1; shift ;;
+    --setup) SETUP=1; NONINTERACTIVE=1; shift ;;
+    --admin-password-stdin) ADMIN_PASSWORD_STDIN=1; shift ;;
+    --web-listen-v4) WEB_LISTEN_V4=$2; shift 2 ;;
+    --web-listen-v6) WEB_LISTEN_V6=$2; shift 2 ;;
     --domain) FIRST_DOMAIN=$2; shift 2 ;;
     --destination) FIRST_DEST=$2; shift 2 ;;
     --relay-net) RELAY_NETS+=("$2"); shift 2 ;;
     --relay-port) RELAY_PORTS+=("$2"); shift 2 ;;
     --ssh-from) SSH_FROM+=("$2"); shift 2 ;;
     --web-mode) WEB_MODE=$2; shift 2 ;;
-    --trusted-proxy) TRUSTED_PROXIES+=("$2"); shift 2 ;;
+    --trusted-proxy) [[ $2 == - ]] || TRUSTED_PROXIES+=("$2"); shift 2 ;;
     --web-url) WEB_URL=$2; shift 2 ;;
     --web-port) WEB_PORT=$2; shift 2 ;;
-    --web-from) WEB_FROM+=("$2"); shift 2 ;;
+    --web-from) WEB_FROM_ASKED=1; [[ $2 == - ]] || WEB_FROM+=("$2"); shift 2 ;;
     --web-cert) WEB_CERT_IN=$2; shift 2 ;;
     --web-key) WEB_KEY_IN=$2; shift 2 ;;
     --skip-certificate) SKIP_CERT=1; shift ;;
@@ -87,11 +106,33 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ $IMAGE == 1 ]]; then
-  # Placeholders until the first boot; the web interface's setup wizard sets the real values.
-  [[ -n $HOSTNAME_FQDN ]] || HOSTNAME_FQDN=mailfilter.localdomain
-  [[ -n $ADMIN_EMAIL ]] || ADMIN_EMAIL=admin@mailfilter.localdomain
-  [[ -n $WEB_MODE ]] || WEB_MODE=internal
+# Without options: a new server starts the web setup, a set-up server re-applies its settings.
+if [[ $NO_ARGS == 1 ]]; then
+  if [[ -f $MF_ETC/mailfilter.env && ! -f $MF_ETC/setup-install-pending ]]; then
+    RECONFIGURE=1; NONINTERACTIVE=1
+  else
+    SETUP=1; NONINTERACTIVE=1
+  fi
+fi
+if [[ $ADMIN_PASSWORD_STDIN == 1 ]]; then
+  IFS= read -r ADMIN_PASSWORD || true
+  [[ -n $ADMIN_PASSWORD ]] || die "--admin-password-stdin: no password on stdin"
+fi
+
+if [[ $SETUP == 1 ]]; then
+  # Placeholders until the setup wizard in the web interface sets the real values.
+  # The wizard itself is plain HTTP on port 8080; it chooses the real web access.
+  HOSTNAME_FQDN=$(sed -n 's/^MF_HOSTNAME=//p' "$MF_ETC/mailfilter.env" 2>/dev/null | tail -1 || true)
+  [[ -n $HOSTNAME_FQDN && -f $MF_ETC/setup-install-pending ]] || HOSTNAME_FQDN=mailfilter.localdomain
+  ADMIN_EMAIL=admin@$HOSTNAME_FQDN
+  WEB_MODE=http; WEB_PORT=8080; WEB_FROM=(); TRUSTED_PROXIES=(); WEB_LISTEN_V4=""; WEB_LISTEN_V6=""
+  WEB_FROM_ASKED=1; SKIP_CERT=1
+  [[ -n $ADMIN_LOGIN ]] || ADMIN_LOGIN="admin"
+  [[ -n $ADMIN_PASSWORD ]] || ADMIN_PASSWORD=Mailfilter
+  WEB_MODE_WARNED=1
+  if [[ $IMAGE == 0 && -f $MF_ETC/mailfilter.env && ! -f $MF_ETC/setup-install-pending ]]; then
+    die "This server is already set up. Run the installer without --setup to re-apply its settings."
+  fi
 fi
 
 if [[ $RECONFIGURE == 1 ]]; then
@@ -186,8 +227,8 @@ chmod 0640 "$MF_ETC/mailfilter.env"
 
 # ---------------------------------------------------------------------------
 step "Setting the host name"
-if [[ $IMAGE == 1 ]]; then
-  info "Skipped while building an image: the first boot sets it."
+if [[ $SETUP == 1 ]]; then
+  info "Follows in the setup wizard."
 else
 if ! hostnamectl set-hostname "$HOSTNAME_FQDN" >>"$MF_LOG" 2>&1; then
   # Containers often have no systemd-hostnamed
@@ -214,23 +255,57 @@ export DEBIAN_FRONTEND=noninteractive
 [[ $(locale charmap 2>/dev/null) == UTF-8 ]] || export LANG=C.UTF-8 LC_ALL=C.UTF-8
 echo "postfix postfix/main_mailer_type select No configuration" | debconf-set-selections
 echo "postfix postfix/mailname string $HOSTNAME_FQDN" | debconf-set-selections
-run apt-get update
 PKGS=(postfix postfix-lmdb postfix-ldap rspamd redis-server clamav-daemon clamav-freshclam dovecot-core dovecot-imapd
-      unbound dns-root-data caddy certbot nftables unattended-upgrades postgresql
+      unbound dns-root-data caddy certbot nftables unattended-upgrades postgresql ssl-cert
       python3 python3-venv python3-psycopg python3-dnspython python3-httpx python3-cryptography
       nodejs npm sudo git zstd gnupg openssh-client curl dnsutils ca-certificates jq e2fsprogs crowdsec
       fail2ban python3-systemd snmpd)
-run apt-get install -y --no-install-recommends "${PKGS[@]}"
+# Only what is missing: the Proxmox template has everything, so its setup works without the
+# Debian mirrors (security updates come from unattended-upgrades).
+MISSING=()
+for p in "${PKGS[@]}"; do
+  dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'install ok installed' || MISSING+=("$p")
+done
+if [[ ${#MISSING[@]} -gt 0 ]]; then
+  info "Installing: ${MISSING[*]}"
+  run apt-get update
+  run apt-get install -y --no-install-recommends "${MISSING[@]}"
+else
+  ok "All ${#PKGS[@]} packages are already installed"
+fi
 # Postfix replaces Debian's default Exim; clean up what is left of it
 if dpkg -l 'exim4*' 2>/dev/null | grep '^[ri]i' >/dev/null; then run apt-get purge -y 'exim4*'; fi
-if apt-cache show crowdsec-firewall-bouncer >/dev/null 2>&1; then
+if dpkg-query -W -f='${Status}' crowdsec-firewall-bouncer 2>/dev/null | grep -q 'install ok installed'; then
+  :
+elif apt-cache show crowdsec-firewall-bouncer >/dev/null 2>&1; then
   run apt-get install -y --no-install-recommends crowdsec-firewall-bouncer
 else
   warn "crowdsec-firewall-bouncer not in the Debian archive; CrowdSec detects attacks but cannot block them yet."
 fi
 ok "Packages installed"
+# CrowdSec's local API listens on 127.0.0.1:8080 by default: the port of the setup wizard
+# (and of the web interface in http mode). It moves to 127.0.0.1:8180, together with the
+# address its own tools (cscli, the firewall bouncer) use to reach it.
+crowdsec_api_port() {
+  local f
+  [[ -f /etc/crowdsec/config.yaml ]] || return 0
+  sed -i -E 's#^([[:space:]]*listen_uri:[[:space:]]*)127\.0\.0\.1:8080[[:space:]]*$#\1127.0.0.1:8180#' /etc/crowdsec/config.yaml
+  for f in /etc/crowdsec/local_api_credentials.yaml /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml; do
+    [[ -f $f ]] && sed -i -E 's#(https?://)(127\.0\.0\.1|localhost):8080/?#\1127.0.0.1:8180/#' "$f"
+  done
+  return 0
+}
+crowdsec_api_port
+if [[ $SETUP == 1 ]]; then
+  # The mail services stay off until the setup wizard has chosen how this server works.
+  for u in postfix rspamd dovecot clamav-daemon clamav-freshclam crowdsec crowdsec-firewall-bouncer unbound; do
+    systemctl disable --now "$u" >>"$MF_LOG" 2>&1 || true
+  done
+  ok "Mail services stay off until the setup in the web interface installs them"
+fi
 
 # ---------------------------------------------------------------------------
+if [[ $SETUP == 0 ]]; then
 step "Local DNS resolver (needed for blocklists)"
 render "$TPL/unbound/mailfilter.conf" /etc/unbound/unbound.conf.d/mailfilter.conf
 # DNSSEC trust anchor; unbound-anchor exits 1 when it (re)wrote the file, which is fine
@@ -257,6 +332,7 @@ fi
 [[ $VIRT == lxc ]] && touch /etc/.pve-ignore.resolv.conf
 dig +short +time=3 rhis.nl @127.0.0.1 >/dev/null || die "The local resolver does not answer. Check outbound DNS (port 53) from this server."
 ok "unbound answers on 127.0.0.1 and ::1"
+fi  # not in --setup
 
 # ---------------------------------------------------------------------------
 step "Mailfilter lists and maps"
@@ -286,6 +362,13 @@ step "HTTPS certificate (Let's Encrypt)"
 web_certificate
 
 # ---------------------------------------------------------------------------
+# Passwords of this server (database, Rspamd, sessions); made once, kept on every re-run
+SECRETS=$MF_ETC/secrets.env
+touch "$SECRETS"; chmod 0600 "$SECRETS"
+# shellcheck disable=SC1090
+source "$SECRETS"
+
+if [[ $SETUP == 0 ]]; then
 step "Mail server (Postfix)"
 backup_file /etc/postfix/main.cf; backup_file /etc/postfix/master.cf
 HOSTNAME=$HOSTNAME_FQDN
@@ -305,8 +388,10 @@ run postfix check
 run systemctl enable postfix
 run systemctl restart postfix
 ok "Listening on 25 (inbound), 587 and 465 (relay)"
+fi  # not in --setup
 
 # ---------------------------------------------------------------------------
+if [[ $SETUP == 0 ]]; then
 step "SMTP accounts for relay (Dovecot)"
 touch "$MF_ETC/smtp-users"; chown root:dovecot "$MF_ETC/smtp-users"; chmod 0640 "$MF_ETC/smtp-users"
 touch "$MF_ETC/mailtrap-users"; chown root:dovecot "$MF_ETC/mailtrap-users"; chmod 0640 "$MF_ETC/mailtrap-users"
@@ -316,8 +401,10 @@ run doveconf -n
 run systemctl enable dovecot
 run systemctl restart dovecot
 ok "Password check for SMTP accounts is ready"
+fi  # not in --setup
 
 # ---------------------------------------------------------------------------
+if [[ $SETUP == 0 ]]; then
 step "Virus scanner (ClamAV)"
 run systemctl enable --now clamav-freshclam
 if [[ $IMAGE == 1 ]]; then
@@ -337,14 +424,12 @@ else
   run systemctl restart clamav-daemon
   ok "ClamAV running"
 fi
+fi  # not in --setup
 
 # ---------------------------------------------------------------------------
+if [[ $SETUP == 0 ]]; then
 step "Spam filter (Rspamd)"
 run systemctl enable --now redis-server
-SECRETS=$MF_ETC/secrets.env
-touch "$SECRETS"; chmod 0600 "$SECRETS"
-# shellcheck disable=SC1090
-source "$SECRETS"
 if [[ -z ${RSPAMD_PASSWORD:-} ]]; then RSPAMD_PASSWORD=$(gen_secret 32); echo "RSPAMD_PASSWORD=$RSPAMD_PASSWORD" >>"$SECRETS"; fi
 RSPAMD_PASSWORD_HASH=$(rspamadm pw -q -p "$RSPAMD_PASSWORD")
 for f in "$TPL"/rspamd/local.d/*; do
@@ -368,6 +453,7 @@ run rspamadm configtest
 run systemctl enable rspamd
 run systemctl restart rspamd
 ok "Rspamd running as milter on 127.0.0.1:11332"
+fi  # not in --setup
 
 # ---------------------------------------------------------------------------
 step "Database (PostgreSQL)"
@@ -410,6 +496,7 @@ fi
 chown _rspamd:mailfilter "$LINK_KEY"; chmod 0440 "$LINK_KEY"
 
 # ---------------------------------------------------------------------------
+if [[ $SETUP == 0 ]]; then
 step "Mail trace log collector"
 install -m 0600 /dev/null "$MF_ETC/tracer.env"
 printf 'MAILFILTER_DB=host=127.0.0.1 dbname=mailfilter user=mailfilter password=%s\n' "$DB_PASSWORD" >"$MF_ETC/tracer.env"
@@ -418,8 +505,10 @@ run systemctl daemon-reload
 run systemctl enable mailfilter-tracer
 run systemctl restart mailfilter-tracer
 ok "Postfix and Rspamd logs flow into the mail trace"
+fi  # not in --setup
 
 # ---------------------------------------------------------------------------
+if [[ $SETUP == 0 ]]; then
 step "Domains, relay access and throttling"
 # Starts /etc/mailfilter/gateway.json on the first run (taking over lists from older
 # installs), adds what was given on the command line, and applies it. On a re-run it
@@ -450,6 +539,7 @@ if runuser -u mailfilter -- "$MF_VENV/bin/mailfilter-admin" gateway-apply >>"$MF
 else
   warn "Could not write the gateway configuration from the web app; see $MF_LOG"
 fi
+fi  # not in --setup
 
 # ---------------------------------------------------------------------------
 step "Import from Proxmox Mail Gateway"
@@ -463,10 +553,13 @@ visudo -cqf /etc/sudoers.d/mailfilter-pmg-import || { rm -f /etc/sudoers.d/mailf
 ok "PMG backups can be imported in the web interface (or: $MF_SRC/backend/bin/mailfilter-pmg-import)"
 
 # ---------------------------------------------------------------------------
+if [[ $SETUP == 0 ]]; then
 step "Intrusion protection (CrowdSec)"
 install -D -m 0644 "$TPL/crowdsec/acquis-mailfilter.yaml" /etc/crowdsec/acquis.d/mailfilter.yaml
 # A fresh hub index first: an old one makes downloads fail with "invalid download hash"
 cscli hub update >>"$MF_LOG" 2>&1 || warn "Could not update the CrowdSec hub index"
+# The shared blocklist of the CrowdSec network (a server from the Proxmox template registers here)
+cscli capi status >>"$MF_LOG" 2>&1 || cscli capi register >>"$MF_LOG" 2>&1 || warn "Could not register with the CrowdSec network"
 for c in crowdsecurity/linux crowdsecurity/sshd crowdsecurity/postfix crowdsecurity/dovecot; do
   cscli collections install "$c" >>"$MF_LOG" 2>&1 || warn "Could not install CrowdSec collection $c"
 done
@@ -476,6 +569,7 @@ if systemctl list-unit-files crowdsec-firewall-bouncer.service >/dev/null 2>&1; 
   systemctl enable --now crowdsec-firewall-bouncer >>"$MF_LOG" 2>&1 || warn "CrowdSec bouncer did not start"
 fi
 ok "CrowdSec watching SSH, Postfix and Dovecot"
+fi  # not in --setup
 
 # ---------------------------------------------------------------------------
 step "Automatic security updates"
@@ -485,7 +579,8 @@ ok "Debian security updates install every night"
 
 # ---------------------------------------------------------------------------
 step "Web interface (Caddy)"
-if [[ $WEB_MODE != public || $HAVE_CERT == 1 ]]; then
+# While the setup wizard is open, its own address (port 8080) stays available as well.
+if [[ $WEB_MODE != public || $HAVE_CERT == 1 || -f $MF_ETC/setup-wizard-pending ]]; then
   configure_web
 else
   warn "No certificate yet, so the web interface is not published. Re-run the installer after DNS is in place."
@@ -494,6 +589,8 @@ fi
 # ---------------------------------------------------------------------------
 step "Updates and backups"
 render "$TPL/mailfilterctl.wrapper" /usr/local/sbin/mailfilterctl 0755
+# The admin command on the shell: mailfilter reset-password, mailfilter status, ...
+render "$TPL/mailfilter.cmd" /usr/local/sbin/mailfilter 0755
 install -d -m 0700 /var/lib/mailfilterctl /var/backups/mailfilter
 # Executables here get every system event (failed backups, updates) as JSON; see ops/mailfilterctl/events.py
 install -d -m 0755 -o root -g root "$MF_ETC/hooks.d"
@@ -523,6 +620,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+if [[ $SETUP == 0 ]]; then
 step "Blocklist monitoring"
 install -d -m 0755 /var/lib/mailfilter
 for u in mailfilter-blacklist.service mailfilter-blacklist.timer; do
@@ -533,13 +631,32 @@ run systemctl enable --now mailfilter-blacklist.timer
 # First check right away, so the dashboard has a status from the start
 systemctl start --no-block mailfilter-blacklist.service >>"$MF_LOG" 2>&1 || true
 ok "Own IPv4 and IPv6 addresses are checked against the blocklists every 15 minutes"
+fi  # not in --setup
 
 # ---------------------------------------------------------------------------
-if [[ $IMAGE == 1 ]]; then
-  # The image is generalised by appliance/generalize.sh; services start properly at the first boot.
-  printf '\n%s%sImage prepared.%s Run appliance/generalize.sh next.\n' "$C_BOLD" "$C_OK" "$C_RESET"
+if [[ $SETUP == 1 ]]; then
+  # The setup wizard (web interface) installs the rest with the settings chosen there.
+  touch "$MF_ETC/setup-install-pending" "$MF_ETC/setup-wizard-pending"
+  if [[ $IMAGE == 1 ]]; then
+    # The image is generalised by appliance/generalize.sh; the first boot makes the admin account.
+    printf '\n%s%sImage prepared.%s Run appliance/generalize.sh next.\n' "$C_BOLD" "$C_OK" "$C_RESET"
+    exit 0
+  fi
+  printf '\n%s%sReady for the setup.%s Open the web interface and follow the wizard:\n\n' "$C_BOLD" "$C_OK" "$C_RESET"
+  [[ -n $PUBLIC_V4 ]] && echo "  http://$PUBLIC_V4:8080/"
+  [[ -n $PUBLIC_V6 ]] && echo "  http://[$PUBLIC_V6]:8080/"
+  if [[ -s $MF_ETC/initial-admin-password ]]; then
+    echo
+    echo "  Username:  $(cat "$MF_ETC/initial-admin-login" 2>/dev/null || echo admin)"
+    echo "  Password:  $(cat "$MF_ETC/initial-admin-password")"
+  fi
+  echo
+  echo "The wizard asks for a new password first. Forgot it later? Run: mailfilter reset-password"
+  if [[ -f $MF_ETC/appliance ]]; then bash "$MF_SRC/appliance/issue.sh" || true; fi
   exit 0
 fi
+# The setup wizard started this full install: from here on the mail services run.
+rm -f "$MF_ETC/setup-install-pending"
 
 step "Self-test"
 FAILED=0
