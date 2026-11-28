@@ -1,0 +1,10 @@
+[Unit]
+Description=Mailfilter scheduled tasks: app update, OS updates (schedules are set in the web interface)
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=15s
+Persistent=false
+
+[Install]
+WantedBy=timers.target
