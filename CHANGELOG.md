@@ -8,6 +8,10 @@
 - MAILFILTER-MIB with queues, stuck mail, mail per 5 min / 1 h / 24 h (spam, virus, delivered…), CPU, load, memory, disk I/O and disks; downloadable MIB and templates for Zabbix, LibreNMS, PRTG and Prometheus.
 - The installer installs snmpd (off until configured).
 
+### Branding
+- A fresh install has a neutral look: own icon and colours, no RHIS logo or RHIS colours. The "Powered by RHIS" mark at the bottom right is smaller and quieter.
+- System › Branding has a "Use RHIS house style" button that sets the RHIS colours, logo and browser icon in one click.
+
 ### Proxmox LXC template
 - Ready-made Proxmox CT template (Debian 13, everything installed), built and tested by GitHub Actions on every change and published at a fixed address for Proxmox' *Download from URL* (production: latest release, test: release `ct-test`). See docs/proxmox.md.
 - The first start asks nothing: network and name come from Proxmox, every container gets its own passwords and keys, and the console shows only the web address, user name and password.

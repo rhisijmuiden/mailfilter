@@ -270,7 +270,7 @@ Een module die uit staat, verdwijnt uit het menu (de pagina meldt dat hij uit st
 
 ### Huisstijl
 
-**Systeem › Huisstijl** geeft deze Mailfilter je eigen uiterlijk: productnaam, accentkleur (hoofdknoppen, actief menu-item), donkere kleur (kop van rapportmails), een logo, optioneel een licht logo voor donkere modus en een browsericoon (SVG, PNG, WebP, JPEG of ICO, maximaal 256 KB per bestand). Het voorbeeld laat het resultaat zien voordat je opslaat. Naam en kleuren worden ook gebruikt in het quarantaine-overzicht, het maandrapport en de pagina's van linkbescherming. **Terug naar standaard** zet de RHIS-huisstijl terug. In een cluster gaat de huisstijl mee naar de andere servers.
+**Systeem › Huisstijl** geeft deze Mailfilter je eigen uiterlijk: productnaam, accentkleur (hoofdknoppen, actief menu-item), donkere kleur (kop van rapportmails), een logo, optioneel een licht logo voor donkere modus en een browsericoon (SVG, PNG, WebP, JPEG of ICO, maximaal 256 KB per bestand). Het voorbeeld laat het resultaat zien voordat je opslaat. Naam en kleuren worden ook gebruikt in het quarantaine-overzicht, het maandrapport en de pagina's van linkbescherming. **Terug naar standaard** zet de neutrale standaard terug. **RHIS-huisstijl gebruiken** zet in één klik de RHIS-kleuren, het RHIS-logo en het browsericoon. In een cluster gaat de huisstijl mee naar de andere servers.
 
 Het kleine "Powered by RHIS" rechtsonder op elke pagina is geen instelling: het is een voorwaarde van de open-source licentie (zie `NOTICE`).
 

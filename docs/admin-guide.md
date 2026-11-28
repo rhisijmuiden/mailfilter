@@ -270,7 +270,7 @@ A module that is off disappears from the menu (its page says it is switched off)
 
 ### Branding
 
-**System › Branding** gives this Mailfilter your own look: product name, accent colour (main buttons, active menu item), dark colour (header of report mails), a logo, an optional light logo for dark mode and a browser icon (SVG, PNG, WebP, JPEG or ICO, at most 256 KB each). The preview shows the result before you save. The name and colours are also used in the quarantine report, the monthly report and the link protection pages. **Back to default** returns to the RHIS house style. In a cluster the branding is copied to the other servers.
+**System › Branding** gives this Mailfilter your own look: product name, accent colour (main buttons, active menu item), dark colour (header of report mails), a logo, an optional light logo for dark mode and a browser icon (SVG, PNG, WebP, JPEG or ICO, at most 256 KB each). The preview shows the result before you save. The name and colours are also used in the quarantine report, the monthly report and the link protection pages. **Back to default** returns to the neutral default look. **Use RHIS house style** sets the RHIS colours, logo and browser icon in one click. In a cluster the branding is copied to the other servers.
 
 The small "Powered by RHIS" mark at the bottom right of every page is not a setting: it is a condition of the open-source licence (see `NOTICE`).
 

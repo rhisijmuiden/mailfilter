@@ -5,10 +5,10 @@
 
 @theme {
   --font-sans: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --color-nacht: #14213d;
-  --color-koraal: #ff6b57;
-  --color-lucht: #9cc3ff;
-  --color-wolk: #f6f7fb;
+  --color-nacht: var(--nacht);
+  --color-koraal: var(--koraal);
+  --color-lucht: var(--lucht);
+  --color-wolk: var(--wolk);
   --color-ink: var(--ink);
   --color-muted: var(--ink-muted);
   --color-line: var(--line);
@@ -55,7 +55,7 @@ a.list-row:hover { background: var(--surface-sunk); }
 .alert-row b { display: block; font-weight: 650; }
 .alert-row span { font-size: 12.5px; color: var(--ink-muted); }
 a.alert-row:hover { background: var(--surface-sunk); }
-.refetching { opacity: .6; transition: opacity .15s; }
+.refetching { opacity: .75; transition: opacity .15s; }
 
 /* ---- Modern interface: skeletons, toasts, command palette, live dashboard, data tables, mobile ---- */
 [hidden] { display: none !important; }
@@ -200,16 +200,22 @@ th[aria-sort="ascending"] svg, th[aria-sort="descending"] svg { opacity: 1; colo
   :root:not([data-theme="light"]) .only-dark { display: block !important; }
 }
 
-/* "Powered by RHIS": fixed at the bottom right of every page (see PoweredBy.tsx, LICENSE). */
+/* "Powered by RHIS": small and quiet, fixed at the bottom right of every page (see PoweredBy.tsx, NOTICE). */
 .powered-by {
   position: fixed; z-index: 40;
-  right: max(10px, env(safe-area-inset-right, 0px)); bottom: max(8px, env(safe-area-inset-bottom, 0px));
-  display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 999px;
-  font-size: 11.5px; font-weight: 500; line-height: 1; color: var(--ink-muted); text-decoration: none;
-  background: color-mix(in srgb, var(--surface) 82%, transparent); backdrop-filter: blur(6px);
+  right: max(8px, env(safe-area-inset-right, 0px)); bottom: max(6px, env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px; border-radius: 4px;
+  font-size: 10.5px; font-weight: 500; line-height: 1; color: var(--ink-muted); text-decoration: none;
+  opacity: .75; transition: opacity .15s;
 }
-.powered-by:hover { color: var(--ink); }
-.powered-by b { font-weight: 700; letter-spacing: .02em; }
+.powered-by:hover, .powered-by:focus-visible { opacity: 1; }
+.powered-by b { font-weight: 650; }
 .powered-by svg { flex: none; display: block; }
-.content { padding-bottom: 64px; }
+.content { padding-bottom: 40px; }
 .preview-powered .powered-by { position: static; }
+
+/* Neutral default logo (no own logo uploaded under System > Branding). */
+.default-logo { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); }
+.default-logo .mark { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); flex: none; }
+.default-logo .mark svg { width: 18px; height: 18px; }
+.default-logo .word { font-weight: 750; font-size: 18px; letter-spacing: -.01em; line-height: 1.1; }
