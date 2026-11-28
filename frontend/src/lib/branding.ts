@@ -1,5 +1,5 @@
 // Own branding (name, colours, logos), set by an admin under System > Branding.
-// The default is the RHIS house style. The "Powered by RHIS" mark is not part
+// The default is a neutral theme. The "Powered by RHIS" mark is not part
 // of this: see components/PoweredBy.tsx and LICENSE.
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -17,8 +17,8 @@ export type Branding = {
 
 export const DEFAULT_BRANDING: Branding = {
   name: "Mailfilter",
-  accent: "#FF6B57",
-  primary: "#14213D",
+  accent: "#2563EB",
+  primary: "#1E293B",
   logo: null,
   logo_dark: null,
   favicon: null,
@@ -34,7 +34,7 @@ export function useBranding(): Branding {
 export function onColor(hex: string): string {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   const lum = 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
-  return lum > 0.179 ? "#14213D" : "#FFFFFF";
+  return lum > 0.179 ? "#0F172A" : "#FFFFFF";
 }
 
 /** CSS that swaps the house-style colours for the chosen ones, in light and dark mode. */
@@ -42,7 +42,7 @@ export function brandingCss(b: Pick<Branding, "accent" | "primary">): string {
   if (b.accent.toUpperCase() === DEFAULT_BRANDING.accent && b.primary.toUpperCase() === DEFAULT_BRANDING.primary) return "";
   const light = `--koraal:${b.accent};--accent:${b.accent};--on-accent:${onColor(b.accent)};--nacht:${b.primary};` +
     `--accent-text:color-mix(in srgb,${b.accent} 62%,#000);--accent-soft:color-mix(in srgb,${b.accent} 14%,#fff)`;
-  const dark = `--accent-text:color-mix(in srgb,${b.accent} 70%,#fff);--accent-soft:color-mix(in srgb,${b.accent} 22%,#16213A)`;
+  const dark = `--accent-text:color-mix(in srgb,${b.accent} 70%,#fff);--accent-soft:color-mix(in srgb,${b.accent} 22%,#1E293B)`;
   // html:root outranks the house-style rules in app.css, whichever loads first.
   return `html:root{${light}}` +
     `@media (prefers-color-scheme:dark){html:root:not([data-theme="light"]){${dark}}}` +
@@ -78,3 +78,6 @@ export function useApplyBranding(b: Branding) {
     }
   }, [b]);
 }
+
+/** The RHIS house style as a one-click preset on the Branding page. */
+export const RHIS_PRESET = { name: "Mailfilter", accent: "#FF6B57", primary: "#14213D" };

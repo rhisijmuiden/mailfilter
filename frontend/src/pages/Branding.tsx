@@ -2,14 +2,18 @@
 // install can look like its own product. Only the small "Powered by RHIS" mark
 // at the bottom right is fixed (see components/PoweredBy.tsx and LICENSE).
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ImageUp, Info, Palette, RotateCcw, Trash2 } from "lucide-react";
+import { ImageUp, Info, MailCheck, Palette, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PoweredBy } from "../components/PoweredBy";
 import { Card, ErrorText, Field, PageHead } from "../components/ui";
 import { ApiError, api } from "../lib/api";
-import { DEFAULT_BRANDING, onColor, useBranding, type Branding as B } from "../lib/branding";
-import logoSvg from "../components/logo.svg?raw";
+import { DEFAULT_BRANDING, RHIS_PRESET, onColor, useBranding, type Branding as B } from "../lib/branding";
+import rhisLogo from "../components/rhis-logo.svg?raw";
+
+// The RHIS house style as a preset: colours, logo (light and dark) and browser icon.
+const RHIS_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#14213D"/><rect x="27.5" y="31" width="9" height="22" rx="2.5" fill="#FF6B57"/><path d="M25.64 22.64A9 9 0 0 1 38.36 22.64M20.69 17.69A16 16 0 0 1 43.31 17.69" fill="none" stroke="#FF6B57" stroke-width="4.5" stroke-linecap="round"/></svg>';
+const svgB64 = (svg: string) => btoa(svg.includes("xmlns=") ? svg : svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '));
 
 type Kind = "logo" | "logo_dark" | "favicon";
 const MAX = 256 * 1024;
@@ -100,6 +104,15 @@ export default function Branding() {
     onSuccess: (b) => qc.setQueryData(["branding"], b),
   });
   const reset = useMutation({ mutationFn: () => api.post<B>("/branding/reset"), onSuccess: (b) => qc.setQueryData(["branding"], b) });
+  const rhis = useMutation({
+    mutationFn: async () => {
+      await api.put<B>("/branding", RHIS_PRESET, { quiet: true });
+      await api.put<B>("/branding/logo", { data: svgB64(rhisLogo.replace(/currentColor/g, "#14213D")) }, { quiet: true });
+      await api.put<B>("/branding/logo_dark", { data: svgB64(rhisLogo.replace(/currentColor/g, "#FFFFFF")) }, { quiet: true });
+      return api.put<B>("/branding/favicon", { data: svgB64(RHIS_ICON) });
+    },
+    onSuccess: (b) => qc.setQueryData(["branding"], b),
+  });
   const valid = HEX.test(accent) && HEX.test(primary) && name.trim().length > 0;
   const dirty = name !== brand.name || accent !== brand.accent || primary !== brand.primary;
 
@@ -109,11 +122,16 @@ export default function Branding() {
         title={t("branding.title")}
         sub={t("branding.sub")}
         actions={
-          brand.custom && (
-            <button type="button" className="btn" disabled={reset.isPending} onClick={() => window.confirm(t("branding.reset_confirm")) && reset.mutate()}>
-              <RotateCcw /> {t("branding.reset")}
+          <>
+            <button type="button" className="btn" disabled={rhis.isPending} onClick={() => rhis.mutate()} title={t("branding.rhis_hint")}>
+              <Sparkles /> {t("branding.rhis")}
             </button>
-          )
+            {brand.custom && (
+              <button type="button" className="btn" disabled={reset.isPending} onClick={() => window.confirm(t("branding.reset_confirm")) && reset.mutate()}>
+                <RotateCcw /> {t("branding.reset")}
+              </button>
+            )}
+          </>
         }
       />
       <div className="grid halves">
@@ -125,7 +143,7 @@ export default function Branding() {
               if (valid) save.mutate();
             }}
           >
-            <ErrorText error={save.error ?? reset.error} />
+            <ErrorText error={save.error ?? reset.error ?? rhis.error} />
             <Field label={t("branding.name")} hint={t("branding.name_hint")}>
               <input className="input" value={name} maxLength={40} required onChange={(e) => setName(e.target.value)} />
             </Field>
@@ -166,16 +184,19 @@ export default function Branding() {
 function Preview({ name, accent, primary, logo }: { name: string; accent: string; primary: string; logo: string | null }) {
   const { t } = useTranslation();
   return (
-    <div style={{ position: "relative", border: "1px solid var(--line)", borderRadius: "var(--r-md)", overflow: "hidden", background: "#F6F7FB", color: "#14213D", minHeight: 210 }}>
+    <div style={{ position: "relative", border: "1px solid var(--line)", borderRadius: "var(--r-md)", overflow: "hidden", background: "#F8FAFC", color: "#0F172A", minHeight: 210 }}>
       <div style={{ display: "grid", gridTemplateColumns: "150px 1fr", minHeight: 210 }}>
-        <div style={{ background: "#fff", borderRight: "1px solid #DCE1EB", padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ background: "#fff", borderRight: "1px solid #E2E8F0", padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
           {logo ? (
             <img src={logo} alt="" style={{ maxWidth: 110, maxHeight: 32, objectFit: "contain", objectPosition: "left" }} />
           ) : (
-            <span style={{ width: 84, display: "block" }} className="logo" dangerouslySetInnerHTML={{ __html: logoSvg }} />
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <span style={{ width: 22, height: 22, borderRadius: 6, display: "grid", placeItems: "center", background: accent, color: onColor(accent) }}><MailCheck size={13} /></span>
+              <b style={{ fontSize: 13 }}>{name}</b>
+            </span>
           )}
-          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: ".14em", textTransform: "uppercase", color: "#4F5B73" }}>{name}</span>
-          <span style={{ marginTop: 8, padding: "6px 8px", borderRadius: 6, background: "#EDF0F6", fontSize: 12, fontWeight: 650, borderLeft: `3px solid ${accent}` }}>{t("nav.dashboard")}</span>
+          {logo && <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: ".14em", textTransform: "uppercase", color: "#475569" }}>{name}</span>}
+          <span style={{ marginTop: 8, padding: "6px 8px", borderRadius: 6, background: "#F1F5F9", fontSize: 12, fontWeight: 650, borderLeft: `3px solid ${accent}` }}>{t("nav.dashboard")}</span>
           <span style={{ padding: "6px 8px", fontSize: 12 }}>{t("nav.trace")}</span>
         </div>
         <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
