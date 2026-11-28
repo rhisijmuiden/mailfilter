@@ -39,7 +39,8 @@ KEEP_DAYS = 180
 SCANNER_UA = ("bot", "crawler", "spider", "preview", "scanner", "curl", "wget", "python-requests", "python-httpx",
               "go-http-client", "java/", "okhttp", "libwww", "headless", "barracuda", "mimecast", "proofpoint",
               "safelinks", "microsoft office", "ms-office", "skypeuripreview", "facebookexternalhit", "slackbot")
-LOGO = """<svg viewBox="0 0 3074 1092" role="img" aria-label="RHIS"><path fill="currentColor" d="M0 1080V392H572Q647 392 696.0 423.0Q745 454 770.0 504.5Q795 555 795 615Q795 680 764.0 733.5Q733 787 671 818L811 1080H581L467 851H203V1080ZM203 701H505Q542 701 564.0 679.0Q586 657 586 620Q586 596 576.0 578.5Q566 561 548.0 552.0Q530 543 505 543H203ZM942 1080V392H1145V648H1558V392H1761V1080H1558V812H1145V1080ZM2703 1092Q2619 1092 2546.0 1082.0Q2473 1072 2418.0 1047.0Q2363 1022 2332.0 977.0Q2301 932 2301 863Q2301 861 2301.0 858.0Q2301 855 2302 852H2502Q2501 856 2500.5 860.0Q2500 864 2500 869Q2500 900 2523.5 917.5Q2547 935 2589.0 942.0Q2631 949 2688 949Q2711 949 2735.5 947.5Q2760 946 2783.0 942.5Q2806 939 2824.5 932.0Q2843 925 2853.5 914.5Q2864 904 2864 888Q2864 867 2841.5 854.5Q2819 842 2779.5 834.5Q2740 827 2691.5 821.0Q2643 815 2591.0 806.5Q2539 798 2490.0 783.5Q2441 769 2402.0 745.0Q2363 721 2340.0 683.0Q2317 645 2317 591Q2317 536 2344.5 496.5Q2372 457 2422.0 431.0Q2472 405 2540.0 392.5Q2608 380 2688 380Q2770 380 2836.5 393.0Q2903 406 2950.5 431.5Q2998 457 3023.5 495.5Q3049 534 3049 586V600H2852V592Q2852 571 2834.0 554.5Q2816 538 2781.5 528.5Q2747 519 2698 519Q2639 519 2601.0 526.5Q2563 534 2545.0 546.5Q2527 559 2527 575Q2527 595 2550.0 606.5Q2573 618 2612.0 625.0Q2651 632 2699.5 638.0Q2748 644 2800.5 652.0Q2853 660 2901.5 674.0Q2950 688 2989.0 711.5Q3028 735 3051.0 771.5Q3074 808 3074 861Q3074 944 3026.0 995.0Q2978 1046 2894.5 1069.0Q2811 1092 2703 1092Z"/><rect x="1941" y="392" width="215" height="688" rx="40" fill="#FF6B57"/><path d="M1942.4 215.9A150 150 0 0 1 2154.6 215.9 M1850.5 124.0A280 280 0 0 1 2246.5 124.0" fill="none" stroke="#FF6B57" stroke-width="75" stroke-linecap="round"/></svg>"""
+MAIL_ICON = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8"/>'
+             '<path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="m16 19 2 2 4-4"/></svg>')
 
 
 # ---- settings -----------------------------------------------------------------------------
@@ -123,14 +124,14 @@ T = {
 
 CSS = """
 @font-face{font-family:Archivo;src:url(/fonts/archivo-latin.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
-:root{--nacht:#14213D;--koraal:#FF6B57;--bg:#F6F7FB;--card:#FFFFFF;--ink:#14213D;--muted:#4F5B73;--line:#DCE1EB;
---warn:#A86B00;--warn-soft:#FBF0DA;--bad:#C23434;--bad-soft:#FBE5E5;--btn:#14213D;--btn-ink:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#0E1626;--card:#16213A;--ink:#EEF1F7;--muted:#A3AEC4;--line:#26324D;
---warn:#F2B640;--warn-soft:#3A2F17;--bad:#FF7A7A;--bad-soft:#3D1F27;--btn:#EEF1F7;--btn-ink:#14213D;color-scheme:dark}}
+:root{--nacht:#1E293B;--koraal:#2563EB;--bg:#F8FAFC;--card:#FFFFFF;--ink:#0F172A;--muted:#475569;--line:#E2E8F0;
+--warn:#A86B00;--warn-soft:#FBF0DA;--bad:#C23434;--bad-soft:#FBE5E5;--btn:#1E293B;--btn-ink:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#0F172A;--card:#1E293B;--ink:#F1F5F9;--muted:#94A3B8;--line:#334155;
+--warn:#F2B640;--warn-soft:#3A2F17;--bad:#FF7A7A;--bad-soft:#3D1F27;--btn:#F1F5F9;--btn-ink:#0F172A;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;background:var(--bg);color:var(--ink);
 font:15px/1.55 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;padding:32px 16px;-webkit-font-smoothing:antialiased}
-.logo{width:96px;color:var(--ink);margin:8px 0 24px}
+.logo{min-width:96px;max-width:240px;display:flex;justify-content:center;color:var(--ink);margin:8px 0 24px}
 .card{width:100%;max-width:520px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:32px 28px;text-align:center;
 box-shadow:0 1px 2px rgba(20,33,61,.06),0 8px 24px rgba(20,33,61,.06)}
 .mark{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;margin:0 auto}
@@ -150,6 +151,9 @@ background:var(--btn);color:var(--btn-ink);text-decoration:none}
 .foot{font-size:12.5px;color:var(--muted);margin-top:22px}
 .foot a{color:inherit}
 .logo img{display:block;max-width:100%;max-height:64px;margin:0 auto}
+.mfmark{display:inline-flex;align-items:center;gap:10px;font-weight:750;font-size:19px;white-space:nowrap}
+.mfmark span{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--koraal);color:#fff}
+.mfmark svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .accent{height:4px;width:48px;background:var(--koraal);border-radius:4px;margin:20px auto 0}
 """
 ICONS = {
@@ -174,7 +178,7 @@ def _head_tail(title: str) -> tuple[str, str, str]:
         if b.get("logo_dark"):
             logo = (f'<picture><source srcset="{e(b["logo_dark"])}" media="(prefers-color-scheme: dark)">{logo}</picture>')
     else:
-        logo = LOGO
+        logo = (f'<span class="mfmark"><span style="color:{branding.on_color(b["accent"])}">{MAIL_ICON}</span>{e(b["name"])}</span>')
     return f"<title>{e(title)}{' · ' if title else ''}{e(b['name'])}</title>{head}", logo, b["name"]
 
 

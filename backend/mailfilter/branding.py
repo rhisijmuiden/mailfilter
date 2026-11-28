@@ -1,7 +1,8 @@
 """Own branding: product name, colours and logos, set by an admin in the web UI.
 
 Mailfilter is open source; every install may look like its own product. The
-default is the RHIS house style (rhis-huisstijl). One element is fixed and is
+default is a neutral look (the RHIS house style is a preset on the Branding
+page). One element is fixed and is
 NOT part of these settings: the small "Powered by RHIS" mark at the bottom
 right of every page (see LICENSE, additional terms under AGPLv3 section 7(b)).
 """
@@ -23,8 +24,8 @@ IMAGE_KEY = {k: f"branding.{k}" for k in IMAGE_KINDS}
 MAX_IMAGE = 256 * 1024
 IMAGE_TYPES = {"image/svg+xml", "image/png", "image/webp", "image/jpeg", "image/x-icon", "image/vnd.microsoft.icon"}
 
-# RHIS house style
-DEFAULTS: dict[str, Any] = {"name": "Mailfilter", "accent": "#FF6B57", "primary": "#14213D"}
+# Neutral default (keep in step with frontend/src/lib/branding.ts and styles/app.css)
+DEFAULTS: dict[str, Any] = {"name": "Mailfilter", "accent": "#2563EB", "primary": "#1E293B"}
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
@@ -91,7 +92,7 @@ def on_color(hex_color: str) -> str:
     r, g, b = (int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5))
     lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (r, g, b)]
     lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
-    return "#14213D" if lum > 0.179 else "#FFFFFF"
+    return "#0F172A" if lum > 0.179 else "#FFFFFF"
 
 
 def public(db: Session) -> dict[str, Any]:
@@ -116,12 +117,12 @@ def reset(db: Session) -> None:
 # The fixed "Powered by RHIS" mark for pages the server renders itself (link
 # protection). The web app has the same mark in components/PoweredBy.tsx.
 # Not a setting: see LICENSE, additional terms.
-RHIS_ICON = ('<svg viewBox="0 0 64 64" width="16" height="16" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#14213D"/>'
+RHIS_ICON = ('<svg viewBox="0 0 64 64" width="12" height="12" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#14213D"/>'
              '<rect x="27.5" y="31" width="9" height="22" rx="2.5" fill="#FF6B57"/><path d="M25.64 22.64A9 9 0 0 1 38.36 22.64'
              'M20.69 17.69A16 16 0 0 1 43.31 17.69" fill="none" stroke="#FF6B57" stroke-width="4.5" stroke-linecap="round"/></svg>')
-POWERED_BY_CSS = (".powered-by{position:fixed;right:max(10px,env(safe-area-inset-right,0px));bottom:max(8px,env(safe-area-inset-bottom,0px));"
-                  "display:inline-flex;align-items:center;gap:6px;font:500 11.5px/1 Archivo,system-ui,sans-serif;color:var(--muted);"
-                  "text-decoration:none;opacity:.85;padding:4px 6px;border-radius:6px}.powered-by:hover{opacity:1}"
+POWERED_BY_CSS = (".powered-by{position:fixed;right:max(8px,env(safe-area-inset-right,0px));bottom:max(6px,env(safe-area-inset-bottom,0px));"
+                  "display:inline-flex;align-items:center;gap:5px;font:500 10.5px/1 Archivo,system-ui,sans-serif;color:var(--muted);"
+                  "text-decoration:none;opacity:.75;padding:2px 4px;border-radius:4px}.powered-by:hover{opacity:1}"
                   ".powered-by svg{flex:none}.powered-by b{font-weight:700}")
 POWERED_BY_HTML = (f'<a class="powered-by" href="https://rhis.nl" target="_blank" rel="noopener">{RHIS_ICON}'
                    '<span>Powered by <b>RHIS</b></span></a>')
