@@ -166,7 +166,15 @@ Gebruik voor Microsoft 365 of Google Workspace in plaats daarvan **Configuratie 
 
 ## 6. Updaten
 
-Klik op **Info › Controleren op updates › Nu updaten**. Mailfilter maakt een backup, installeert de nieuwe versie, past de configuratie opnieuw toe en draait zichzelf terug als dat misgaat. Op de opdrachtregel: `mailfilterctl update apply`. Zie [updates en backups](updates-en-backups.md).
+Klik op **Info › Controleren op updates › Nu updaten**. Mailfilter maakt een backup, installeert de nieuwe versie, past de configuratie opnieuw toe en draait zichzelf terug als dat misgaat. Op de opdrachtregel:
+
+```
+sudo mailfilter update                      # de nieuwste versie op het kanaal van deze server
+sudo mailfilter update --check              # alleen laten zien wat er nieuw is
+sudo mailfilter update --channel production # van kanaal wisselen (test of production) en updaten
+```
+
+Zie [updates en backups](updates-en-backups.md).
 
 ## Problemen oplossen
 

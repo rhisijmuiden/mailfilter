@@ -166,7 +166,15 @@ For Microsoft 365 or Google Workspace use **Configuration › Cloud mail** inste
 
 ## 6. Updating
 
-Click **Info › Check for updates › Update now**. Mailfilter makes a backup, installs the new version, re-applies the configuration and rolls back by itself if that fails. On the command line: `mailfilterctl update apply`. See [updates and backups](updates-and-backups.md).
+Click **Info › Check for updates › Update now**. Mailfilter makes a backup, installs the new version, re-applies the configuration and rolls back by itself if that fails. On the command line:
+
+```
+sudo mailfilter update                      # the newest version on this server's channel
+sudo mailfilter update --check              # only show what is new
+sudo mailfilter update --channel production # switch channel (test or production) and update
+```
+
+See [updates and backups](updates-and-backups.md).
 
 ## Troubleshooting
 
