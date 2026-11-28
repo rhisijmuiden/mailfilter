@@ -1,0 +1,18 @@
+[Unit]
+Description=Mailfilter: measure CPU, memory, disks and mail numbers (Statistics and SNMP)
+Documentation=https://github.com/rhisijmuiden/mailfilter
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=mailfilter
+Group=mailfilter
+WorkingDirectory=/var/lib/mailfilter
+ExecStart=/var/lib/mailfilter/venv/bin/mailfilter-admin system-sample
+# No NoNewPrivileges: the queue sizes come from the same sudo helper as the web app (mf-queuectl).
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ReadWritePaths=/var/lib/mailfilter /var/lib/mailfilter-stats
+Nice=10
+TimeoutStartSec=2min

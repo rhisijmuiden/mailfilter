@@ -4,7 +4,7 @@ import json
 import os
 import sys
 
-from . import archive, backup, events, firewall, jobs, remote, setup, system, tasks, web
+from . import archive, backup, events, firewall, jobs, remote, setup, snmp, system, tasks, web
 from .util import CtlError, human_size
 
 
@@ -56,6 +56,10 @@ def _job_setup_finish(job: jobs.Job) -> dict:
     return setup.finish()
 
 
+def _job_snmp(job: jobs.Job) -> dict:
+    return snmp.apply(log=job.log, step=job.step)
+
+
 def _job_firewall(job: jobs.Job) -> dict:
     return firewall.apply(job.params, log=job.log, step=job.step)
 
@@ -66,7 +70,7 @@ def _job_firewall_rollback(job: jobs.Job) -> dict:
 
 jobs.HANDLERS.update(update=_job_update, backup=_job_backup, restore=_job_restore, remote_sync=_job_remote_sync,
                      web=_job_web, setup=_job_setup, setup_finish=_job_setup_finish, task=tasks.handle,
-                     firewall=_job_firewall, firewall_rollback=_job_firewall_rollback)
+                     firewall=_job_firewall, firewall_rollback=_job_firewall_rollback, snmp=_job_snmp)
 
 
 def _launch(kind: str, params: dict, wait: bool) -> dict:
@@ -158,6 +162,12 @@ def build_parser() -> argparse.ArgumentParser:
     # A job, because it changes /etc (the web interface itself runs with a read-only /etc)
     sf = su.add_parser("finish", help="close the wizard")
     sf.add_argument("--wait", action="store_true")
+    sn = sub.add_parser("snmp", help="SNMP monitoring (snmpd)").add_subparsers(dest="action", required=True)
+    sn.add_parser("status", help="whether snmpd runs, and the settings without secrets")
+    sns = sn.add_parser("set", help="new settings as JSON on stdin (with secrets); applied by a background job")
+    sns.add_argument("--stdin", action="store_true", required=True)
+    sns.add_argument("--wait", action="store_true")
+    sn.add_parser("reapply", help="write snmpd.conf again from the saved settings (installer)")
     fw = sub.add_parser("firewall", help="firewall (nftables) and automatic bans (fail2ban)").add_subparsers(
         dest="action", required=True)
     fw.add_parser("show", help="settings, services with their ports, status")
@@ -279,6 +289,13 @@ def dispatch(a) -> object:
         if a.action == "finish":
             return _launch("setup_finish", {}, a.wait)
         return _launch("setup", setup.validate(_params(a)), a.wait)
+    if a.cmd == "snmp":
+        if a.action == "status":
+            return snmp.status()
+        if a.action == "reapply":
+            return snmp.reapply(log=lambda m: print(m, file=sys.stderr))
+        snmp.stage(_params(a))
+        return _launch("snmp", {}, a.wait)
     if a.cmd == "firewall":
         return _firewall(a)
     if a.cmd == "task":

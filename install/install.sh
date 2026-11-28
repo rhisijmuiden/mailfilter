@@ -219,7 +219,7 @@ PKGS=(postfix postfix-lmdb postfix-ldap rspamd redis-server clamav-daemon clamav
       unbound dns-root-data caddy certbot nftables unattended-upgrades postgresql
       python3 python3-venv python3-psycopg python3-dnspython python3-httpx python3-cryptography
       nodejs npm sudo git zstd gnupg openssh-client curl dnsutils ca-certificates jq e2fsprogs crowdsec
-      fail2ban python3-systemd)
+      fail2ban python3-systemd snmpd)
 run apt-get install -y --no-install-recommends "${PKGS[@]}"
 # Postfix replaces Debian's default Exim; clean up what is left of it
 if dpkg -l 'exim4*' 2>/dev/null | grep '^[ri]i' >/dev/null; then run apt-get purge -y 'exim4*'; fi
@@ -513,6 +513,16 @@ git -c safe.directory="$MF_SRC" -C "$MF_SRC" rev-parse --abbrev-ref HEAD 2>/dev/
 ok "Version $(cat "$MF_ETC/version") ($(cat "$MF_ETC/branch")), daily backup at $(jq -r .time "$MF_ETC/backup.json") to /var/backups/mailfilter"
 
 # ---------------------------------------------------------------------------
+step "SNMP monitoring"
+# Off until it is set up under System > SNMP; after an update the saved settings are written again.
+chmod 0755 "$MF_SRC/backend/bin/mf-snmp-agent"
+if /usr/local/sbin/mailfilterctl snmp reapply >>"$MF_LOG" 2>&1; then
+  ok "SNMP: $(jq -r 'if .enabled then "on, port \(.port)" else "off (System > SNMP)" end' "$MF_ETC/snmp.json" 2>/dev/null || echo off)"
+else
+  warn "Could not apply the SNMP settings; see $MF_LOG"
+fi
+
+# ---------------------------------------------------------------------------
 step "Blocklist monitoring"
 install -d -m 0755 /var/lib/mailfilter
 for u in mailfilter-blacklist.service mailfilter-blacklist.timer; do
@@ -534,7 +544,7 @@ fi
 step "Self-test"
 FAILED=0
 for s in unbound postfix rspamd clamav-daemon redis-server dovecot postgresql nftables fail2ban crowdsec caddy mailfilter-tracer mailfilter-web \
-         mailfilter-backup.timer mailfilter-tasks.timer mailfilter-abuse.timer mailfilter-notify.timer mailfilter-cluster.timer mailfilter-archive.timer \
+         mailfilter-backup.timer mailfilter-tasks.timer mailfilter-abuse.timer mailfilter-notify.timer mailfilter-cluster.timer mailfilter-archive.timer mailfilter-sysstats.timer \
          mailfilter-blacklist.timer mailfilter-dkim-rotate.timer mailfilter-quarantine-report.timer mailfilter-monthly-report.timer; do
   [[ $s == caddy && $WEB_MODE == public && $HAVE_CERT == 0 ]] && continue
   if systemctl is-active -q "$s"; then ok "$s"; else warn "$s is not running"; FAILED=1; fi

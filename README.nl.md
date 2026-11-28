@@ -115,6 +115,8 @@ Uitgebreide naslagpagina's: [updates en backups](docs/nl/updates-en-backups.md),
 - **Tweestapsverificatie** (TOTP, herstelcodes), optioneel verplicht voor beheerders of voor iedereen.
 - **Auditlog** van elke wijziging, te filteren en als CSV te exporteren.
 - **REST API** met API-sleutels per onderdeel, IP-beperking, vervaldatum en ingebouwde OpenAPI-documentatie.
+- **Systeemstatus**: CPU, geheugen, schijven, schijf-I/O, belasting, netwerk en databasegrootte, live en als grafieken over 30 dagen.
+- **SNMP-monitoring** (v2c en v3, nooit v1) met een downloadbare MIB en sjablonen voor Zabbix, LibreNMS, PRTG en Prometheus: wachtrijen, hangende mail, berichten, spam, virussen en belasting.
 - **Meldingen** per e-mail, Telegram of webhook (JSON, Slack, Mattermost, Discord): service gestopt, wachtrij loopt vol, blocklist, certificaat, gepauzeerde afzender, backup- of updateprobleem.
 - **Eigen SMTP-instellingen** voor mail die Mailfilter zelf verstuurt.
 - **Eigen huisstijl**: productnaam, accent- en donkere kleur, logo (ook een versie voor donkere modus) en browsericoon, in de webapp, op de inlogpagina en in rapportmails. Een nieuwe installatie gebruikt de eigen neutrale Mailfilter-huisstijl (`huisstijl/mailfilter/`).
