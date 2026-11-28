@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from ..modules import require
-from . import (abuse, apikeys, archive, audit, auth, backup, bimi, branding, cloud, cluster, dashboard, digest, dkim, dmarc, dns, feedback, gateway, links, lists, logs, mailtrap,
+from . import (abuse, apikeys, archive, audit, auth, backup, bimi, branding, cloud, cluster, dashboard, digest, dkim, dmarc, dns, feedback, firewall, gateway, links, lists, logs, mailtrap,
                modules, monthly, notify, pmg_import, quarantine, rules, search, smtp, snmp, sysstats, system, tasks, trace, usage, users, v1)
 
 router = APIRouter(prefix="/api")
@@ -15,6 +15,7 @@ router.include_router(gateway.router)
 router.include_router(cloud.router, dependencies=[require("cloud")])
 router.include_router(abuse.router)
 router.include_router(system.router)
+router.include_router(firewall.router)
 router.include_router(sysstats.router)
 router.include_router(snmp.router)
 router.include_router(modules.router)
