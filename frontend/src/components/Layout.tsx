@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import { setLanguage, type Lang } from "../i18n";
 import { api } from "../lib/api";
-import { useBranding } from "../lib/branding";
 import { moduleOn, useModules, type ModuleKey } from "../lib/modules";
 import type { Me } from "../lib/auth";
 import type { Stats } from "../lib/trace";
@@ -13,7 +12,7 @@ import { GROUPS, NAV } from "../nav";
 import { CommandPalette, useCommandPaletteKey } from "./CommandPalette";
 import { useTheme, type ThemeChoice } from "./theme";
 import { InfoModal, useSystemInfo } from "./InfoModal";
-import { Logo } from "./Logo";
+import { Logo, ProductLabel } from "./Logo";
 import { Skeleton } from "./ui";
 
 export function Layout({ me }: { me: Me }) {
@@ -28,7 +27,6 @@ export function Layout({ me }: { me: Me }) {
   useCommandPaletteKey(openPalette);
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
   const sys = useSystemInfo();
-  const brand = useBranding();
   // A backup server (cluster in backup mode) takes its settings from the primary: say so on every page.
   const cluster = useQuery({
     queryKey: ["cluster-status"],
@@ -72,7 +70,7 @@ export function Layout({ me }: { me: Me }) {
       <aside className="sidebar" aria-label={t("nav.menu")}>
         <div className="brand">
           <Logo />
-          <span className="product">{brand.name}</span>
+          <ProductLabel />
           <span className="mono muted" style={{ fontSize: 11.5 }}>{sys.data?.hostname}</span>
         </div>
         <nav className="nav">

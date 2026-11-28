@@ -215,8 +215,8 @@ TEXT = {
     },
 }
 
-# House style (rhis-huisstijl): nacht, koraal, wolk.
-NACHT, KORAAL, WOLK, MUTED, LINE = "#14213D", "#FF6B57", "#F6F7FB", "#4F5B73", "#DCE1EB"
+# Neutral mail colours; header and buttons follow the branding (see branding.py).
+NACHT, KORAAL, WOLK, MUTED, LINE = "#0F172A", "#F97316", "#F8FAFC", "#475569", "#E2E8F0"
 
 
 def render(rep: Report, lang: str = "en", tz: str | None = None, brand: dict | None = None) -> tuple[str, str, str]:
@@ -242,7 +242,7 @@ def render(rep: Report, lang: str = "en", tz: str | None = None, brand: dict | N
     e = html.escape
     rows = []
     for i in rep.items:
-        badge = (f'<span style="display:inline-block;background:#FFE7E3;color:#B8392A;border-radius:999px;'
+        badge = (f'<span style="display:inline-block;background:#DBEAFE;color:#1D4ED8;border-radius:999px;'
                  f'padding:1px 8px;font-size:11px;font-weight:600;margin-right:6px">{e(t["new"])}</span>') if i.new else ""
         action = (f'<span style="color:{MUTED};font-size:12px">{e(t["virus"])}</span>' if i.virus else
                   f'<a href="{e(action_url(i.token))}" style="display:inline-block;background:{accent};color:{branding.on_color(accent)};'
