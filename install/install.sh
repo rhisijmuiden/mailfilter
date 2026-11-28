@@ -122,7 +122,7 @@ fi
 if [[ $SETUP == 1 ]]; then
   # Placeholders until the setup wizard in the web interface sets the real values.
   # The wizard itself is plain HTTP on port 8080; it chooses the real web access.
-  HOSTNAME_FQDN=$(sed -n 's/^MF_HOSTNAME=//p' "$MF_ETC/mailfilter.env" 2>/dev/null | tail -1)
+  HOSTNAME_FQDN=$(sed -n 's/^MF_HOSTNAME=//p' "$MF_ETC/mailfilter.env" 2>/dev/null | tail -1 || true)
   [[ -n $HOSTNAME_FQDN && -f $MF_ETC/setup-install-pending ]] || HOSTNAME_FQDN=mailfilter.localdomain
   ADMIN_EMAIL=admin@$HOSTNAME_FQDN
   WEB_MODE=http; WEB_PORT=8080; WEB_FROM=(); TRUSTED_PROXIES=(); WEB_LISTEN_V4=""; WEB_LISTEN_V6=""
