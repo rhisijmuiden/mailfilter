@@ -63,6 +63,14 @@ EOF
 # web_defaults: fill in what was not chosen and check everything.
 web_defaults() {
   local n
+  # The web app's own port on 127.0.0.1 (Caddy proxies /api to it). Not 8000 any more: Postfix
+  # listens on every address, so an extra relay port 8000 (old setups) could not start.
+  [[ -n ${APP_PORT:-} ]] || APP_PORT=18000
+  [[ $APP_PORT =~ ^[0-9]+$ && $APP_PORT -ge 1024 && $APP_PORT -le 65535 ]] || die "Not a valid internal app port: $APP_PORT"
+  if [[ -s $MF_ETC/gateway.json ]] && command -v jq >/dev/null &&
+     jq -e --argjson p "$APP_PORT" '[.relay_ports[]?.port] | index($p)' "$MF_ETC/gateway.json" >/dev/null 2>&1; then
+    die "Port $APP_PORT is an extra relay port; give the web app another internal port with --app-port"
+  fi
   [[ " ${WEB_MODES[*]} " == *" ${WEB_MODE:-} "* ]] || die "Unknown web mode '${WEB_MODE:-}' (public, internal, proxy or http)"
   if [[ -z ${WEB_PORT:-} ]]; then
     case $WEB_MODE in public|internal) WEB_PORT=443 ;; proxy) WEB_PORT=8080 ;; http) WEB_PORT=80 ;; esac
@@ -72,9 +80,9 @@ web_defaults() {
     WEB_PORT=443  # Let's Encrypt, MTA-STS and BIMI need the standard ports (and 80)
   elif [[ $WEB_MODE == internal ]]; then
     # Own HTTPS port allowed (e.g. 8443); 80 stays the redirect to it
-    case $WEB_PORT in 25|80|465|587|993|8000|11332|11333|11334) die "Port $WEB_PORT cannot be the HTTPS port of the web interface" ;; esac
+    case $WEB_PORT in 25|80|465|587|993|6060|8180|11332|11333|11334|"$APP_PORT") die "Port $WEB_PORT cannot be the HTTPS port of the web interface" ;; esac
   else
-    case $WEB_PORT in 25|465|587|993|8000|11332|11333|11334) die "Port $WEB_PORT is used by Mailfilter itself" ;; esac
+    case $WEB_PORT in 25|465|587|993|6060|8180|11332|11333|11334|"$APP_PORT") die "Port $WEB_PORT is used by Mailfilter itself" ;; esac
   fi
   if [[ $WEB_MODE == proxy ]]; then
     [[ ${#TRUSTED_PROXIES[@]} -gt 0 ]] || die "Behind a reverse proxy: give its address with --trusted-proxy"
@@ -116,6 +124,7 @@ web_env_lines() {
   cat <<EOF
 MF_WEB_MODE=$WEB_MODE
 MF_WEB_PORT=$WEB_PORT
+MF_APP_PORT=${APP_PORT:-18000}
 MF_WEB_URL=$WEB_URL
 MF_TRUSTED_PROXIES=${TRUSTED_PROXIES[*]}
 MF_WEB_FROM=${WEB_FROM[*]}
@@ -133,6 +142,7 @@ load_saved_web() {
   [[ -n ${WEB_MODE:-} ]] || WEB_MODE=$(sv MF_WEB_MODE)
   [[ -n ${WEB_MODE:-} ]] || WEB_MODE=public  # installs from before this option
   [[ -n ${WEB_PORT:-} ]] || WEB_PORT=$(sv MF_WEB_PORT)
+  [[ -n ${APP_PORT:-} ]] || APP_PORT=$(sv MF_APP_PORT)
   [[ -n ${WEB_URL:-} ]] || WEB_URL=$(sv MF_WEB_URL)
   [[ ${#TRUSTED_PROXIES[@]} -gt 0 || ${TRUSTED_PROXIES_SET:-0} == 1 ]] || mapfile -t TRUSTED_PROXIES < <(split_nets "$(sv MF_TRUSTED_PROXIES)")
   [[ ${#WEB_FROM[@]} -gt 0 || ${WEB_FROM_SET:-0} == 1 ]] || mapfile -t WEB_FROM < <(split_nets "$(sv MF_WEB_FROM)")
@@ -246,7 +256,7 @@ web_certificate() {
 # web_caddyfile_vars: CADDY_GLOBAL, APP_PROXY and WEB_SITES for templates/caddy/Caddyfile.
 web_caddyfile_vars() {
   local names_http names_https tls ip
-  APP_PROXY="reverse_proxy 127.0.0.1:8000"
+  APP_PROXY="reverse_proxy 127.0.0.1:$APP_PORT"
   case $WEB_MODE in
     public)
       if [[ ! -f /etc/letsencrypt/live/$HOSTNAME_FQDN/fullchain.pem ]]; then
@@ -254,7 +264,7 @@ web_caddyfile_vars() {
         CADDY_GLOBAL=$'\tauto_https off'
         WEB_SITES=$(printf 'http://%s {\n\thandle /.well-known/acme-challenge/* {\n\t\troot * /var/www/acme\n\t\tfile_server\n\t}\n\thandle {\n\t\trespond "Waiting for the certificate" 503\n\t}\n}' "$HOSTNAME_FQDN")
       else
-      CADDY_GLOBAL=$'\t# The certificate for the web interface comes from certbot (Postfix uses the same\n\t# files). Caddy only gets certificates itself for mta-sts.<domain> names, on\n\t# demand and only for relay domains (the web app answers the "ask").\n\tauto_https disable_redirects\n\ton_demand_tls {\n\t\task http://127.0.0.1:8000/api/mta-sts/allowed\n\t}'
+      CADDY_GLOBAL=$'\t# The certificate for the web interface comes from certbot (Postfix uses the same\n\t# files). Caddy only gets certificates itself for mta-sts.<domain> names, on\n\t# demand and only for relay domains (the web app answers the "ask").\n\tauto_https disable_redirects\n\ton_demand_tls {\n\t\task http://127.0.0.1:'"$APP_PORT"$'/api/mta-sts/allowed\n\t}'
       WEB_SITES=$(cat <<EOF
 http://$HOSTNAME_FQDN {
 	handle /.well-known/acme-challenge/* {
@@ -283,7 +293,7 @@ https:// {
 	header -Server
 	handle /.well-known/mta-sts.txt {
 		rewrite * /api/mta-sts/policy
-		reverse_proxy 127.0.0.1:8000
+		reverse_proxy 127.0.0.1:$APP_PORT
 	}
 	handle {
 		respond 404
@@ -321,7 +331,7 @@ EOF
       CADDY_GLOBAL=$'\tauto_https off'
       # The reverse proxy in front: its X-Forwarded-For and X-Forwarded-Proto are passed on
       # (Caddy 2.6 in Debian 13 has trusted_proxies on reverse_proxy, not on the server).
-      APP_PROXY=$'reverse_proxy 127.0.0.1:8000 {\n\t\t\ttrusted_proxies '"${TRUSTED_PROXIES[*]}"$'\n\t\t}'
+      APP_PROXY="reverse_proxy 127.0.0.1:$APP_PORT {"$'\n\t\t\ttrusted_proxies '"${TRUSTED_PROXIES[*]}"$'\n\t\t}'
       WEB_SITES=$(printf 'http://:%s {\n\timport mailfilter_app\n}' "$WEB_PORT")
       ;;
     http)

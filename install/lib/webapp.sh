@@ -61,7 +61,8 @@ install_webapp() {
   if visudo -cqf "$sudoers.tmp"; then mv "$sudoers.tmp" "$sudoers"; else rm -f "$sudoers.tmp"; warn "Could not install $sudoers"; fi
   chmod 0755 "$MF_SRC/backend/bin/mf-queuectl"
 
-  install -m 0644 "$TPL/systemd/mailfilter-web.service" /etc/systemd/system/mailfilter-web.service
+  [[ -n ${APP_PORT:-} ]] || APP_PORT=18000
+  render "$TPL/systemd/mailfilter-web.service" /etc/systemd/system/mailfilter-web.service
   install -m 0644 "$TPL/systemd/mailfilter-quarantine-report.service" /etc/systemd/system/mailfilter-quarantine-report.service
   install -m 0644 "$TPL/systemd/mailfilter-quarantine-report.timer" /etc/systemd/system/mailfilter-quarantine-report.timer
   install -m 0644 "$TPL/systemd/mailfilter-monthly-report.service" /etc/systemd/system/mailfilter-monthly-report.service
@@ -130,7 +131,7 @@ install_webapp() {
     ok "Admin account $login created"
   fi
   for _ in 1 2 3 4 5 6 7 8 9 10; do
-    if curl -fsS http://127.0.0.1:8000/api/health >/dev/null 2>&1; then ok "Web app running"; return; fi
+    if curl -fsS "http://127.0.0.1:${APP_PORT:-18000}/api/health" >/dev/null 2>&1; then ok "Web app running"; return; fi
     sleep 1
   done
   warn "The web app did not answer yet; check: journalctl -u mailfilter-web"

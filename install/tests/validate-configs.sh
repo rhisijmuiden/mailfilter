@@ -123,6 +123,7 @@ for WEB_MODE in public internal proxy http; do
   render "$TPL/nftables/nftables.conf" "/tmp/nftables.$WEB_MODE.conf"
   check "nft -c ($WEB_MODE web access)" nft -c -f "/tmp/nftables.$WEB_MODE.conf"
 done
+check "Caddy proxies to the web app on 127.0.0.1:18000" grep -q "reverse_proxy 127.0.0.1:18000" /tmp/Caddyfile.proxy
 check "proxy mode trusts only the proxy" grep -q "trusted_proxies 10.0.0.5 2001:db8:1::/64" /tmp/Caddyfile.proxy
 # Internal mode on its own HTTPS port (Proxmox template, setup wizard)
 WEB_MODE=internal; WEB_PORT=8443; WEB_URL=""; TRUSTED_PROXIES=(); WEB_FROM=()
