@@ -28,6 +28,10 @@ transport_maps = inline:{ dmarc-reports@{{HOSTNAME}}=mfdmarc:, spam@{{HOSTNAME}}
 # Only these addresses exist on the server's own name; the mfdmarc and mfreport pipes in master.cf handle them.
 virtual_mailbox_domains = {{HOSTNAME}}
 virtual_mailbox_maps = inline:{ dmarc-reports@{{HOSTNAME}}=dmarc, spam@{{HOSTNAME}}=report, notspam@{{HOSTNAME}}=report }
+# Everything else for the server's own name (cron and system mail to root@{{HOSTNAME}}) goes to the
+# local delivery agent and /etc/aliases. The virtual agent has no mailbox directory and would stop
+# with "bad string length 0 < 1: virtual_mailbox_base".
+virtual_transport = local
 # Check that a recipient exists before accepting (no backscatter). Chosen per domain in the web
 # interface and written by mailfilter-config: asking the destination server (recipient_verify ->
 # reject_unverified_recipient, answers cached below), an LDAP / Active Directory lookup or a fixed
