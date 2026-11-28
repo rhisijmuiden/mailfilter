@@ -24,6 +24,9 @@ Names:
   remote.succeeded / remote.failed       copy to the remote location (after a backup, or by hand)
   restore.succeeded / restore.failed     also a restore from the remote location (params.remote)
   update.succeeded / update.failed
+  task.succeeded / task.failed           scheduled task (params.task: app_update, os_update, os_dist_upgrade);
+                                         adds "result", "notify" (always|failure|never), "started",
+                                         "finished" and, when it failed, "log_tail"
 """
 from __future__ import annotations
 

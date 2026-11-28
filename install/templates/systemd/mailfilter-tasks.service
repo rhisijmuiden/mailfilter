@@ -1,0 +1,8 @@
+[Unit]
+Description=Mailfilter scheduled tasks (starts the tasks that are due)
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Only looks at the schedule; a due task runs as its own background job (mailfilter-job-*).
+ExecStart=/usr/local/sbin/mailfilterctl task tick

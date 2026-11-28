@@ -62,6 +62,24 @@ Remote layout: `<folder>/<chain>/<NNN>/` with `*.gpg` files and `manifest.json`,
 
 Command line: `mailfilterctl remote show|set|test|list|sync|forget-hostkey`, for example `mailfilterctl remote set protocol=scp host=backup.example.org username=mf enabled=true`.
 
+## Scheduled tasks
+
+*System › Scheduled tasks* keeps the server up to date on a schedule. There are three tasks:
+
+| Task | What it does | Default |
+| --- | --- | --- |
+| Application update | Installs the newest Mailfilter version of the current channel (production or test), like the Info button: backup first, rollback when it fails. Does nothing when there is no new version. | Off, daily 04:30 |
+| System package updates | `apt-get update` + `apt-get upgrade`: every Debian package update. Never removes packages. | **On, every night at 03:30** |
+| Full system upgrade | `apt-get dist-upgrade`: may also add or remove packages when an update needs it (a new kernel). Stays on the current Debian release. | Off, Sundays 04:00 |
+
+Each task can be switched on or off, run daily, weekly or monthly at a set time (server time), or started with *Run now*. The OS tasks can clean up (`autoremove`, `autoclean`) and restart the server when an update needs it (`/run/reboot-required`), two minutes after the run.
+
+Only one task or backup runs at a time; a task that is due while another job runs, starts right after it. A run that was missed (server off) still starts when the server is back, up to 6 hours late. Every run is in the history with its full log.
+
+**Status mail.** After each run (or only when it fails, or never: per task) a mail goes out through *E-mail sending*, in the notification language, with the result, the updated packages and, when it failed, the end of the log. Recipients are set on the page; empty means the notification recipients. The mail is sent by the notification timer within two minutes, also after a restart the task started itself.
+
+Under the hood: `mailfilter-tasks.timer` runs `mailfilterctl task tick` every minute. Settings, state and history are in `/var/lib/mailfilterctl/tasks*.json`. From the shell: `mailfilterctl task list`, `task run os_update --wait`, `task set os_update time=02:45`, `task history`. Every run ends with a `task.succeeded` or `task.failed` event (see below).
+
 ## Events and hooks
 
 Every finished task emits an event: `backup.succeeded|failed`, `remote.succeeded|failed`, `restore.succeeded|failed`, `update.succeeded|failed`. They are kept in `/var/lib/mailfilterctl/events.jsonl` (`mailfilterctl events`, API `GET /api/system/events`) and given as JSON on stdin (name in `$MF_EVENT`) to every executable in `/etc/mailfilter/hooks.d/` that is owned by root and not writable by others. Hooks have 60 seconds and cannot make a task fail. This is where alerts plug in.

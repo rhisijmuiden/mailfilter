@@ -62,6 +62,24 @@ Opbouw extern: `<map>/<reeks>/<NNN>/` met `*.gpg`-bestanden en `manifest.json`, 
 
 Opdrachtregel: `mailfilterctl remote show|set|test|list|sync|forget-hostkey`, bijvoorbeeld `mailfilterctl remote set protocol=scp host=backup.example.org username=mf enabled=true`.
 
+## Geplande taken
+
+*Systeem › Geplande taken* houdt de server volgens schema up-to-date. Er zijn drie taken:
+
+| Taak | Wat hij doet | Standaard |
+| --- | --- | --- |
+| Applicatie-update | Installeert de nieuwste Mailfilter-versie van het huidige kanaal (productie of test), net als de Info-knop: eerst een backup, terugdraaien als het misgaat. Doet niets als er geen nieuwe versie is. | Uit, dagelijks 04:30 |
+| Systeempakketten bijwerken | `apt-get update` + `apt-get upgrade`: alle updates van Debian-pakketten. Verwijdert nooit pakketten. | **Aan, elke nacht om 03:30** |
+| Volledige systeemupgrade | `apt-get dist-upgrade`: mag ook pakketten toevoegen of verwijderen als een update dat nodig heeft (een nieuwe kernel). Blijft op de huidige Debian-versie. | Uit, zondag 04:00 |
+
+Elke taak kan aan of uit, dagelijks, wekelijks of maandelijks op een vaste tijd draaien (servertijd), of met *Nu uitvoeren* gestart worden. De OS-taken kunnen opruimen (`autoremove`, `autoclean`) en de server herstarten als een update dat nodig heeft (`/run/reboot-required`), twee minuten na de run.
+
+Er draait één taak of backup tegelijk; een taak die aan de beurt is terwijl een andere klus loopt, start direct daarna. Een gemiste run (server uit) start alsnog als de server terug is, tot 6 uur te laat. Elke run staat in de geschiedenis met het volledige logboek.
+
+**Statusmail.** Na elke run (of alleen als het misgaat, of nooit: per taak) gaat er een mail uit via *E-mail verzenden*, in de taal van de meldingen, met het resultaat, de bijgewerkte pakketten en, als het misging, het einde van het logboek. De ontvangers stel je op de pagina in; leeg betekent de ontvangers van Meldingen. De meldingstimer verstuurt de mail binnen twee minuten, ook na een herstart die de taak zelf deed.
+
+Onder de motorkap: `mailfilter-tasks.timer` draait elke minuut `mailfilterctl task tick`. Instellingen, status en geschiedenis staan in `/var/lib/mailfilterctl/tasks*.json`. Vanaf de shell: `mailfilterctl task list`, `task run os_update --wait`, `task set os_update time=02:45`, `task history`. Elke run eindigt met een event `task.succeeded` of `task.failed` (zie hieronder).
+
 ## Events en hooks
 
 Elke afgeronde taak geeft een event: `backup.succeeded|failed`, `remote.succeeded|failed`, `restore.succeeded|failed`, `update.succeeded|failed`. Ze worden bewaard in `/var/lib/mailfilterctl/events.jsonl` (`mailfilterctl events`, API `GET /api/system/events`) en als JSON op stdin (naam in `$MF_EVENT`) doorgegeven aan elk uitvoerbaar bestand in `/etc/mailfilter/hooks.d/` dat van root is en niet door anderen te wijzigen. Hooks krijgen 60 seconden en kunnen een taak niet laten mislukken. Hier haken meldingen op in.
