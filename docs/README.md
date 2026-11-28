@@ -19,6 +19,7 @@
 | [Relay domains](relay-domains.md) | Outbound-only domains, SMTP accounts, sender lock |
 | [DKIM key rotation](dkim-rotation.md) | How keys are rotated automatically and safely |
 | [Mailtrap](mailtrap.md) | Catching mail from test environments |
+| [System status and SNMP](monitoring.md) | CPU, memory, disks and database over time; SNMP monitoring with MIB and templates |
 | [Link protection](link-protection.md) | Checking links in incoming mail when they are clicked |
 | [Archive](archive.md) | The tamper-evident mail archive, retention, legal hold, export and verification |
 | [Cluster](cluster.md) | Several Mailfilter servers with one configuration |

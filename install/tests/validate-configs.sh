@@ -17,7 +17,7 @@ apt-get update -qq
 # FTP/FTPS tests need pyftpdlib as a test server; they run in the mailfilterctl CI job with the PyPI release,
 # because the Debian package hangs on repeated TLS logins. SFTP and encryption are tested here on Debian 13.
 apt-get install -y -qq --no-install-recommends postfix postfix-lmdb postfix-ldap rspamd dovecot-core dovecot-imapd unbound dns-root-data caddy nftables ssl-cert ca-certificates python3 \
-  sudo systemd python3-pytest zstd git gnupg openssh-client openssh-server >/dev/null
+  sudo systemd python3-pytest zstd git gnupg openssh-client openssh-server snmpd snmp >/dev/null
 echo "Versions: $(dpkg-query -W -f='${Package} ${Version}, ' postfix rspamd dovecot-core caddy unbound nftables)"
 
 fail=0
@@ -148,6 +148,37 @@ check "sudoers rule" visudo -cf /tmp/sudoers-mailfilterctl
 install -m 0644 "$TPL"/systemd/mailfilter-backup.* /etc/systemd/system/
 printf '#!/bin/sh\n' >/usr/local/sbin/mailfilterctl; chmod 0755 /usr/local/sbin/mailfilterctl
 check "systemd units" systemd-analyze verify /etc/systemd/system/mailfilter-backup.service /etc/systemd/system/mailfilter-backup.timer
+# SNMP: the snmpd.conf that System > SNMP writes, run by Debian 13's snmpd as its own user
+# shellcheck disable=SC2317,SC2329  # called through check()
+snmp_works() {
+  local dir=/tmp/snmp b=.1.3.6.1.4.1.8072.9999.9999.25
+  install -d -o Debian-snmp "$dir" "$dir/persist"
+  printf '{"time":"%s","version":"9.9.9","queue":{"deferred":7},"system":{"cpu":12.5},"disks":[{"mount":"/","total":1048576,"used":524288,"percent":50}]}' \
+    "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" >"$dir/snmp.json"
+  chmod 0644 "$dir/snmp.json"
+  MF_SOURCE=$SRC python3 - "$SRC" >"$dir/snmpd.conf" <<'PY'
+import sys; sys.path.insert(0, sys.argv[1] + "/ops")
+from mailfilterctl import snmp
+print(snmp.render(snmp.validate({"enabled": True, "port": 16161, "listen": ["127.0.0.1"], "sources": ["127.0.0.0/8"],
+    "communities": [{"label": "ci", "community": "Ci-Community-1"}],
+    "users": [{"username": "ci", "auth_protocol": "SHA-512", "priv_protocol": "AES-256", "auth_pass": "ci-auth-pass", "priv_pass": "ci-priv-pass"}]})))
+PY
+  sed -i "s#/usr/bin/python3 -I#/usr/bin/env MF_STATS_DIR=$dir /usr/bin/python3 -I#" "$dir/snmpd.conf"
+  chmod 0600 "$dir/snmpd.conf"
+  /usr/sbin/snmpd -Lf "$dir/log" -u Debian-snmp -g Debian-snmp -I -smux,mteTrigger,mteTriggerConf -C -c "$dir/snmpd.conf" \
+    -p "$dir/pid" --persistentDir="$dir/persist"
+  sleep 2
+  local ok=0
+  snmpget -v2c -c Ci-Community-1 -On 127.0.0.1:16161 "$b.2.2.0" | grep -q 'Gauge32: 7' &&
+    snmpget -v2c -c Ci-Community-1 -On 127.0.0.1:16161 "$b.4.1.0" | grep -q 'Gauge32: 1250' &&
+    snmpget -v3 -l authPriv -u ci -a SHA-512 -A ci-auth-pass -x AES-256 -X ci-priv-pass -On 127.0.0.1:16161 "$b.1.1.0" | grep -q '9.9.9' &&
+    snmpwalk -v2c -c Ci-Community-1 -On 127.0.0.1:16161 "$b.5" | grep -q 'STRING: "/"' &&
+    ! snmpget -v1 -c Ci-Community-1 -t 1 -r 0 127.0.0.1:16161 .1.3.6.1.2.1.1.5.0 && ok=1
+  kill "$(cat "$dir/pid")" 2>/dev/null || true
+  [[ $ok == 1 ]] || { cat "$dir/log"; return 1; }
+}
+check "snmpd answers MAILFILTER-MIB over v2c and v3, not v1" snmp_works
+
 git config --global user.name ci; git config --global user.email ci@example.org
 git config --global --add safe.directory '*'
 check "mailfilterctl tests (Debian 13 Python)" python3 -m pytest -q -p no:cacheprovider "$SRC/ops/tests"

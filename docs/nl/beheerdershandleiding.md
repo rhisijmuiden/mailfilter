@@ -51,6 +51,10 @@ Afgelopen maanden worden bewaard, dus het rapport blijft beschikbaar na de 90 da
 
 Klantlogins zien de aantallen zonder prijzen; resellerlogins zien alleen hun eigen klanten.
 
+### Systeemstatus
+
+**Overzicht › Systeemstatus** toont CPU, belasting, geheugen, schijven, schijf-I/O, netwerk, de mailwachtrij, de database en de diensten, nu en over de laatste 30 dagen. Zie [Systeemstatus en SNMP](monitoring.md).
+
 ---
 
 ## Mailverkeer
@@ -291,6 +295,10 @@ Zie [REST API](api.md).
 - **Via een andere SMTP-server**: host, poort, STARTTLS of TLS, gebruikersnaam en wachtwoord (versleuteld opgeslagen).
 
 **Testbericht versturen** probeert de instellingen in het formulier, ook voor het opslaan, en legt in gewone taal uit wat er misging.
+
+### SNMP
+
+**Systeem › SNMP** laat Zabbix, LibreNMS, PRTG of Prometheus de wachtrijen, mailcijfers, spam, virussen en belasting uitlezen. Alleen SNMPv2c en v3, met toegestane bronnen; de MIB en sjablonen staan als download op de pagina. Zie [Systeemstatus en SNMP](monitoring.md).
 
 ### Meldingen
 

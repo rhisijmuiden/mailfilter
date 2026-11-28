@@ -7,6 +7,7 @@
   mailfilter-admin has-users                   exit 0 when at least one user exists
   mailfilter-admin abuse-scan                  pause senders that suddenly send spam (run by a timer)
   mailfilter-admin notify-check                send alerts by e-mail, Telegram and webhook (run by a timer)
+  mailfilter-admin system-sample               store CPU, memory, disk and mail numbers for Statistics and SNMP (timer)
   mailfilter-admin write-lists                 rewrite the allow/block list maps for Rspamd
   mailfilter-admin quarantine-report [--now]   send the daily quarantine reports when due
   mailfilter-admin monthly-report [--now]      measure usage, store last month's numbers, send the monthly reports when due
@@ -96,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("has-users")
     sub.add_parser("abuse-scan")
     sub.add_parser("notify-check")
+    sub.add_parser("system-sample", help="store one sample of the system statistics (run every minute)")
     sub.add_parser("write-lists")
     sub.add_parser("gateway-apply", help="write the gateway configuration again from the database")
     qr = sub.add_parser("quarantine-report")
@@ -122,6 +124,14 @@ def main(argv: list[str] | None = None) -> int:
 
             for h in scan(db):
                 print(f"paused {h.kind} {h.value}: {h.reason}")
+            return 0
+        if args.cmd == "system-sample":
+            from .sysstats import sample
+
+            snap = sample(db)
+            db.commit()
+            s = snap.system
+            print(f"cpu {s['cpu']}% load {s['load1']} mem {s['mem_used'] // 2**20} MiB queue {snap.queue}")
             return 0
         if args.cmd == "notify-check":
             from .notify import run_checks

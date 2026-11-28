@@ -13,6 +13,7 @@ from .mailtrap import MailTrap, MailTrapNetwork, mailtrap_user
 from .links import LinkClick
 from .lists import DigestDomain, DigestSent, SenderListEntry
 from .reports import MonthlyReportUser, MonthlyStats
+from .system import SystemSample
 from .trace import QuarantineAction, TraceMessage, TraceRecipient
 
 __all__ = ["ApiKey", "ArchiveDomain", "ArchiveMessage", "ArchivePurge", "ArchiveSeal", "AppSetting", "AuditLog", "AuthSession", "Domain", "User", "user_domain", "QuarantineAction", "TraceMessage", "TraceRecipient",
@@ -21,4 +22,4 @@ __all__ = ["ApiKey", "ArchiveDomain", "ArchiveMessage", "ArchivePurge", "Archive
            "ClusterNode", "ClusterNonce",
            "DigestDomain", "DigestSent", "SenderListEntry", "MailTrap", "MailTrapNetwork", "mailtrap_user",
            "MonthlyReportUser", "MonthlyStats", "SpamFeedback",
-           "BillingCustomer", "Reseller", "UsageCustomerMonth", "UsageDaily", "UsageMonth", "LinkClick"]
+           "BillingCustomer", "Reseller", "UsageCustomerMonth", "UsageDaily", "UsageMonth", "LinkClick", "SystemSample"]

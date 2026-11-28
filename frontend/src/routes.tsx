@@ -30,6 +30,8 @@ const QuarantineReport = lazy(() => import("./pages/QuarantineReport"));
 const RelayAccess = lazy(() => import("./pages/RelayAccess"));
 const Setup = lazy(() => import("./pages/Setup"));
 const SpamReports = lazy(() => import("./pages/SpamReports"));
+const Snmp = lazy(() => import("./pages/Snmp"));
+const SystemStats = lazy(() => import("./pages/SystemStats"));
 const Security = lazy(() => import("./pages/Security"));
 const Throttling = lazy(() => import("./pages/Throttling"));
 const Trace = lazy(() => import("./pages/Trace"));
@@ -64,6 +66,8 @@ export const ROUTES: AppRoute[] = [
   { path: "/users", element: () => <Users />, adminOnly: true },
   { path: "/dns", element: () => <Dns />, adminOnly: true },
   { path: "/system/mail", element: () => <MailSending />, adminOnly: true },
+  { path: "/system/stats", element: () => <SystemStats />, adminOnly: true },
+  { path: "/system/snmp", element: () => <Snmp />, adminOnly: true },
   { path: "/system/notifications", element: () => <Notifications />, adminOnly: true },
   { path: "/system/cluster", element: () => <Cluster />, adminOnly: true, module: "cluster" },
   { path: "/system/backups", element: () => <Backups />, adminOnly: true },

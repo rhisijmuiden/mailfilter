@@ -1,0 +1,101 @@
+#!/usr/bin/python3 -I
+"""SNMP agent extension for snmpd (pass_persist): answers the Mailfilter tree
+(MAILFILTER-MIB, under 1.3.6.1.4.1.8072.9999.9999.25) from the snapshot that
+`mailfilter-admin system-sample` writes every minute.
+
+snmpd starts it once and talks over stdin/stdout:
+  PING            -> PONG
+  get <oid>       -> <oid> <type> <value>, or NONE
+  getnext <oid>   -> the next object, or NONE
+  set ...         -> not-writable (everything is read-only)
+Runs as snmpd's user (Debian-snmp) with the standard library only.
+"""
+import importlib.util
+import json
+import os
+import sys
+from bisect import bisect_right
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+OIDS = Path(os.environ.get("MF_SNMP_OIDS", HERE.parent / "mailfilter" / "snmp_oids.py"))
+SNAPSHOT = Path(os.environ.get("MF_STATS_DIR", "/var/lib/mailfilter-stats")) / "snmp.json"
+
+spec = importlib.util.spec_from_file_location("mf_snmp_oids", OIDS)
+tree = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(tree)
+BASE = tree.oid_key(tree.BASE)
+
+
+class Cache:
+    def __init__(self):
+        self.mtime = None
+        self.rows: list = []
+        self.keys: list = []
+        self.data: dict = {}
+
+    def load(self):
+        try:
+            mtime = SNAPSHOT.stat().st_mtime
+        except OSError:
+            mtime = None
+        if mtime != self.mtime:
+            self.mtime = mtime
+            try:
+                self.data = json.loads(SNAPSHOT.read_text()) if mtime else {}
+            except (OSError, ValueError):
+                self.data = {}
+        # Built on every request: mfStatsAge changes with the clock.
+        self.rows = tree.values(self.data)
+        self.keys = [r[0] for r in self.rows]
+
+
+def fmt(row) -> str:
+    oid, kind, value = row
+    if kind == "string":
+        value = str(value).replace("\n", " ")
+    return "." + ".".join(map(str, oid)) + "\n" + kind + "\n" + str(value) + "\n"
+
+
+def main() -> None:
+    cache = Cache()
+    out = sys.stdout
+    read = sys.stdin.readline
+    while True:
+        cmd = read()
+        if not cmd:
+            return
+        cmd = cmd.strip().lower()
+        if cmd == "ping":
+            out.write("PONG\n")
+        elif cmd in ("get", "getnext"):
+            try:
+                oid = tree.oid_key(read().strip())
+            except ValueError:
+                out.write("NONE\n")
+                out.flush()
+                continue
+            cache.load()
+            if cmd == "get":
+                i = bisect_right(cache.keys, oid) - 1
+                hit = cache.rows[i] if i >= 0 and cache.keys[i] == oid else None
+            else:
+                i = bisect_right(cache.keys, oid)
+                hit = cache.rows[i] if i < len(cache.rows) else None
+            out.write(fmt(hit) if hit else "NONE\n")
+        elif cmd == "set":
+            read()
+            read()
+            out.write("not-writable\n")
+        elif cmd == "":
+            continue
+        else:
+            out.write("NONE\n")
+        out.flush()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (KeyboardInterrupt, BrokenPipeError):
+        pass

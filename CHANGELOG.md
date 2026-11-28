@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### System status and SNMP
+- New page Overview › System status: CPU, load, memory, swap, disk space, disk I/O, network, mail queue, database size and services, live and as graphs (1 hour to 30 days), measured every minute by `mailfilter-sysstats.timer`.
+- New page System › SNMP: SNMPv2c communities and SNMPv3 users (SHA-2, AES), allowed sources, listen addresses and port; SNMPv1 is never answered. The port is registered with the firewall module.
+- MAILFILTER-MIB with queues, stuck mail, mail per 5 min / 1 h / 24 h (spam, virus, delivered…), CPU, load, memory, disk I/O and disks; downloadable MIB and templates for Zabbix, LibreNMS, PRTG and Prometheus.
+- The installer installs snmpd (off until configured).
+
 ### Proxmox LXC template
 - Ready-made Proxmox CT template (Debian 13, everything installed), built and tested by GitHub Actions on every change and published at a fixed address for Proxmox' *Download from URL* (production: latest release, test: release `ct-test`). See docs/proxmox.md.
 - The first start asks nothing: network and name come from Proxmox, every container gets its own passwords and keys, and the console shows only the web address, user name and password.
