@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Mail queue
+- New page Mail flow › **Mail queue**: everything Postfix still has to deliver (delayed, being delivered, incoming) with the reason it waits, filters per domain, sender and recipient, and a search.
+- Bulk actions with a confirmation: **Delete all delayed** in one go, delete or retry the selected messages or everything that matches the filter, and **Retry all now**. The quarantine is never touched from here. Every action is in the audit log.
+- Customers see and handle only the mail of their own domains.
+- From the shell: `mailfilterctl queue list`, `queue delete-deferred`, `queue delete --domain example.nl`, `queue retry`.
+- The dashboard's "large queue" alert, the queue notification and the System status tile now open this page.
+
 ### Setup in the web interface
 - A bare-Debian install starts the wizard with **admin** and a random one-time password that the installer prints (the wizard is reachable until it is finished). The Proxmox template keeps **admin** / **Mailfilter**.
 - The installer without options (and the Proxmox template's first start) only installs the software and opens a setup wizard on `http://<server>:8080/`. The mail services stay off until the wizard installs them.

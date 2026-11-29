@@ -4,7 +4,7 @@ from fastapi import APIRouter
 
 from ..modules import require
 from . import (abuse, apikeys, archive, audit, auth, backup, bimi, branding, cloud, cluster, dashboard, digest, dkim, dmarc, dns, feedback, firewall, gateway, links, lists, logs, mailtrap,
-               modules, monthly, notify, pmg_import, quarantine, rules, search, smtp, snmp, sysstats, system, tasks, trace, usage, users, v1)
+               modules, monthly, notify, pmg_import, quarantine, queue, rules, search, smtp, snmp, sysstats, system, tasks, trace, usage, users, v1)
 
 router = APIRouter(prefix="/api")
 router.include_router(auth.router)
@@ -25,6 +25,7 @@ router.include_router(trace.router)
 router.include_router(dashboard.router)
 router.include_router(search.router)
 router.include_router(quarantine.router)
+router.include_router(queue.router)
 router.include_router(lists.router)
 router.include_router(feedback.router, dependencies=[require("spam_reports")])
 router.include_router(digest.router)  # report links in sent mail keep working; settings check the module

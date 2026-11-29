@@ -25,6 +25,7 @@ const GROUPS: [string, RegExp][] = [
   ["2fa", /^2fa_|^security\./],
   ["user", /^user_/],
   ["quarantine", /^quarantine_/],
+  ["queue", /^queue_/],
   ["sender", /^sender_|^abuse_/],
   ["domain", /^domain_|^address_route_|^tls_policy_|^gateway_/],
   ["relay", /^relay_|^smtp_account_/],

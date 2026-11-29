@@ -27,6 +27,7 @@ const ImportPmg = lazy(() => import("./pages/ImportPmg"));
 const LinkClicks = lazy(() => import("./pages/LinkClicks"));
 const Lists = lazy(() => import("./pages/Lists"));
 const Logs = lazy(() => import("./pages/Logs"));
+const MailQueue = lazy(() => import("./pages/MailQueue"));
 const Quarantine = lazy(() => import("./pages/Quarantine"));
 const QuarantineReport = lazy(() => import("./pages/QuarantineReport"));
 const RelayAccess = lazy(() => import("./pages/RelayAccess"));
@@ -51,6 +52,7 @@ export const ROUTES: AppRoute[] = [
   { path: "/reports/monthly", element: (me) => <MonthlyReport me={me} />, module: "monthly_report" },
   { path: "/trace", element: () => <Trace /> },
   { path: "/quarantine", element: (me) => <Quarantine me={me} /> },
+  { path: "/queue", element: (me) => <MailQueue me={me} /> },
   { path: "/dmarc", element: (me) => <Dmarc me={me} />, module: "dmarc" },
   { path: "/quarantine/report", element: (me) => <QuarantineReport me={me} />, module: "quarantine_report" },
   { path: "/mailtrap", element: (me) => <Mailtrap me={me} />, module: "mailtrap" },

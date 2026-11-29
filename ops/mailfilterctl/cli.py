@@ -5,6 +5,7 @@ import os
 import sys
 
 from . import archive, backup, events, firewall, jobs, remote, setup, snmp, system, tasks, web
+from . import queue as queue_mod
 from .util import CtlError, human_size
 
 
@@ -92,6 +93,12 @@ def _print_human(data) -> None:
             print(f"{b['id']}  {b['type']:<11}  {b['created']}  {b['size_human']:>9}  {b.get('label', '')}")
         print(f"\n{len(data['backups'])} backup(s), {human_size(data['total_size'])}, "
               f"{human_size(data['disk_free'])} free in {data['config']['location']}")
+        return
+    if isinstance(data, dict) and "messages" in data and "total" in data:
+        for m in data["messages"]:
+            print(f"{m['queue_id']:<14} {m['queue'] or '':<9} {m['sender'] or '<>'} -> {', '.join(m['recipients'])}"
+                  + (f"\n{'':<25}{m['reason']}" if m["reason"] else ""))
+        print(f"\n{data['total']} message(s)")
         return
     if isinstance(data, dict) and data.get("state") in ("queued", "running", "done", "failed"):
         print(f"Job {data['id']} ({data['kind']}): {data['state']}. {data.get('message', '')}".rstrip())
@@ -217,6 +224,23 @@ def build_parser() -> argparse.ArgumentParser:
     th.add_argument("--task", choices=tasks.TASKS)
     th.add_argument("--limit", type=int, default=50)
     tk.add_parser("tick", help="start the tasks that are due (run every minute by mailfilter-tasks.timer)")
+    qu = sub.add_parser("queue", help="mail queue: list, delete or retry delayed mail (never the quarantine)").add_subparsers(
+        dest="action", required=True)
+
+    def _qfilters(p, queue=True, default="all"):
+        if queue:
+            p.add_argument("--queue", choices=queue_mod.QUEUES, default=default)
+        p.add_argument("--domain", default="", help="sender or recipient domain")
+        p.add_argument("--sender", default="", help="part of the sender address")
+        p.add_argument("--recipient", default="", help="part of a recipient address")
+
+    _qfilters(qu.add_parser("list", help="messages waiting in the queue"))
+    qdd = qu.add_parser("delete-deferred", help="delete ALL delayed (deferred) messages at once")
+    qdd.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    qd = qu.add_parser("delete", help="delete the messages that match: queue delete --domain example.nl")
+    _qfilters(qd, default="deferred")
+    qd.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    _qfilters(qu.add_parser("retry", help="try delayed messages again now (all, or those that match)"), queue=False)
     ev = sub.add_parser("events", help="recent system events (for alerts)")
     ev.add_argument("--limit", type=int, default=50)
 
@@ -311,6 +335,16 @@ def dispatch(a) -> object:
         return _firewall(a)
     if a.cmd == "task":
         return _task(a)
+    if a.cmd == "queue":
+        if a.action == "list":
+            return queue_mod.list_queue(a.queue, a.domain, a.sender, a.recipient)
+        if a.action == "delete-deferred":
+            return queue_mod.delete("deferred", yes=a.yes)
+        if a.action == "delete":
+            if a.queue == "all" and not (a.domain or a.sender or a.recipient):
+                raise CtlError("Give a filter (--domain, --sender, --recipient) or a single --queue")
+            return queue_mod.delete(a.queue, a.domain, a.sender, a.recipient, yes=a.yes)
+        return queue_mod.retry(a.domain, a.sender, a.recipient)
     if a.cmd == "events":
         return {"events": events.recent(max(1, min(a.limit, 500)))}
     if a.cmd == "restore":

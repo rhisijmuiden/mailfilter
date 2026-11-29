@@ -191,7 +191,7 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
     },
 }
 RESOLVED = {"en": "Resolved", "nl": "Opgelost"}
-LINKS = {"link_click": "/links", "services": "/", "queue": "/trace?status=deferred", "blacklist": "/dns", "certificate": "/dns",
+LINKS = {"link_click": "/links", "services": "/", "queue": "/queue?queue=deferred", "blacklist": "/dns", "certificate": "/dns",
          "abuse": "/relay", "backup_failed": "/system/backups", "backup_overdue": "/system/backups",
          "remote_failed": "/system/backups", "restore_failed": "/system/backups", "update_failed": "/", "test": "/",
          "archive_integrity": "/archive", "archive_failed": "/archive"}
