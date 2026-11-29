@@ -9,6 +9,27 @@ if action == "list-hold":
     for q in state["hold"]:
         print(json.dumps({"queue_id": q}))
     sys.exit(0)
+queue = state.get("queue", [])
+if action == "list-queue":
+    for m in queue:
+        print(json.dumps(m))
+    sys.exit(0)
+if action in ("delete-queued", "retry", "delete-all-deferred", "flush"):
+    ids = set(sys.stdin.read().split()) if action in ("delete-queued", "retry") else None
+    if action == "delete-all-deferred":
+        hit = [m for m in queue if m["queue_name"] == "deferred"]
+    elif action == "flush":
+        hit = [m for m in queue if m["queue_name"] == "deferred"]
+    elif action == "retry":
+        hit = [m for m in queue if m["queue_name"] == "deferred" and m["queue_id"] in ids]
+    else:
+        hit = [m for m in queue if m["queue_id"] in ids]
+    state.setdefault("log", []).append([action, sorted(m["queue_id"] for m in hit)])
+    if action.startswith("delete"):
+        state["queue"] = [m for m in queue if m not in hit]
+    json.dump(state, open(path, "w"))
+    print(json.dumps({"deleted" if action.startswith("delete") else "retried": len(hit)}))
+    sys.exit(0)
 if action == "summary":
     print(json.dumps({"hold": len(state["hold"]), "deferred": 7, "active": 1}))
     sys.exit(0)

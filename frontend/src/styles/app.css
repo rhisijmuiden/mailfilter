@@ -98,6 +98,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 .grid{display:grid;gap:16px}
 .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpis.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+button.kpi{font:inherit;color:inherit;border:1px solid var(--line)}
+button.kpi[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:-2px}
+tr.selected td{background:var(--accent-soft)}
 .two{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
 .halves{grid-template-columns:repeat(2,minmax(0,1fr))}
 .kpi{padding:16px 18px;display:flex;flex-direction:column;gap:6px}

@@ -19,10 +19,10 @@ class QueueError(RuntimeError):
     pass
 
 
-def _helper(*args: str, timeout: int = 30) -> bytes:
+def _helper(*args: str, timeout: int = 30, stdin: bytes | None = None) -> bytes:
     cmd = [*get_settings().queue_helper, *args]
     try:
-        res = subprocess.run(cmd, capture_output=True, timeout=timeout, check=False)
+        res = subprocess.run(cmd, capture_output=True, timeout=timeout, check=False, input=stdin)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise QueueError(f"helper_failed:{e}") from e
     if res.returncode != 0:
@@ -68,6 +68,61 @@ def release(queue_id: str) -> None:
 
 def delete(queue_id: str) -> None:
     _helper("delete", check_id(queue_id))
+
+
+def queued() -> list[dict]:
+    """Messages waiting in Postfix's incoming, active and deferred queues (not
+    the hold queue, which is the quarantine). Each: queue_name, queue_id,
+    arrival_time (unix), message_size, sender, recipients [{address, delay_reason}]."""
+    out = _helper("list-queue", timeout=120)
+    items = []
+    for line in out.decode(errors="replace").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            m = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(m, dict) and QUEUE_ID.match(str(m.get("queue_id", ""))):
+            items.append(m)
+    return items
+
+
+def _count(out: bytes, key: str) -> int:
+    try:
+        return int(json.loads(out.decode() or "{}").get(key, 0))
+    except (ValueError, TypeError, AttributeError):
+        return 0
+
+
+def _ids(queue_ids) -> bytes:
+    return "".join(f"{check_id(q)}\n" for q in queue_ids).encode()
+
+
+def delete_queued(queue_ids) -> int:
+    """Delete these messages from the mail queue (never from quarantine). Returns how many were deleted."""
+    ids = list(dict.fromkeys(queue_ids))
+    if not ids:
+        return 0
+    return _count(_helper("delete-queued", stdin=_ids(ids), timeout=300), "deleted")
+
+
+def delete_all_deferred() -> int:
+    return _count(_helper("delete-all-deferred", timeout=300), "deleted")
+
+
+def retry_queued(queue_ids) -> int:
+    """Try these deferred messages again right away. Returns how many were rescheduled."""
+    ids = list(dict.fromkeys(queue_ids))
+    if not ids:
+        return 0
+    return _count(_helper("retry", stdin=_ids(ids), timeout=300), "retried")
+
+
+def flush() -> int:
+    """Try every deferred message again right away."""
+    return _count(_helper("flush", timeout=120), "retried")
 
 
 def learn(kind: str, message: bytes) -> bool:

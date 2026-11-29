@@ -196,7 +196,7 @@ def alerts(db, user, now: datetime, queue: dict[str, int] | None) -> list[Alert]
 
     if user.is_admin:
         if queue and queue.get("deferred", 0) >= DEFERRED_QUEUE_WARN:
-            out.append(Alert(level="warning", code="queue_large", params={"count": queue["deferred"]}, link="/trace?status=deferred"))
+            out.append(Alert(level="warning", code="queue_large", params={"count": queue["deferred"]}, link="/queue?queue=deferred"))
         down = services_down()
         if down:
             out.append(Alert(level="critical", code="services_down", params={"services": ", ".join(down)}))

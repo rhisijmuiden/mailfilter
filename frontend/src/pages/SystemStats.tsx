@@ -135,7 +135,7 @@ export default function SystemStats() {
 
       {l && (
         <div className="grid kpis">
-          <Link to="/trace?status=deferred" className="card kpi" style={{ color: "inherit", textDecoration: "none" }}>
+          <Link to="/queue?queue=deferred" className="card kpi" style={{ color: "inherit", textDecoration: "none" }}>
             <span className="label">{t("sysstats.k_queue")}</span>
             <span className="value">{l.queue ? Object.values(l.queue).reduce((a, b) => a + b, 0).toLocaleString() : "–"}</span>
             <span className="delta">{l.queue ? t("sysstats.k_queue_sub", { active: l.queue.active ?? 0, deferred: l.queue.deferred ?? 0, hold: l.queue.hold ?? 0 }) : t("sysstats.queue_unknown")}</span>

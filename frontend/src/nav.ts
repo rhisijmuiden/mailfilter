@@ -1,7 +1,7 @@
 // The left menu. Each feature adds its entries here; `group` decides the section.
 import type { LucideIcon } from "lucide-react";
 import type { ModuleKey } from "./lib/modules";
-import { Activity, Archive, Braces, BrickWall, Building2, CalendarClock, Flag, FileChartColumn, FlaskConical, AtSign, BellRing, Boxes, Cloud, DatabaseBackup, FileInput, Gauge, Globe, KeyRound, LayoutDashboard, ListChecks, Logs, MailCheck, MousePointerClick, Network, Palette, Puzzle, Receipt, Router as RouterIcon, ScrollText, Search, Send, Server, ShieldAlert, ShieldCheck, SlidersHorizontal, Users } from "lucide-react";
+import { Activity, Archive, Braces, BrickWall, Building2, CalendarClock, Flag, FileChartColumn, FlaskConical, AtSign, Hourglass, BellRing, Boxes, Cloud, DatabaseBackup, FileInput, Gauge, Globe, KeyRound, LayoutDashboard, ListChecks, Logs, MailCheck, MousePointerClick, Network, Palette, Puzzle, Receipt, Router as RouterIcon, ScrollText, Search, Send, Server, ShieldAlert, ShieldCheck, SlidersHorizontal, Users } from "lucide-react";
 
 export type NavGroup = "overview" | "mail" | "config" | "system";
 
@@ -28,6 +28,7 @@ export const NAV: NavItem[] = [
   { to: "/usage", label: "nav.usage", icon: Receipt, group: "overview", reseller: true, module: "usage" },
   { to: "/trace", label: "nav.trace", icon: Search, group: "mail" },
   { to: "/quarantine", label: "nav.quarantine", icon: ShieldAlert, group: "mail", badge: "quarantine" },
+  { to: "/queue", label: "nav.queue", icon: Hourglass, group: "mail" },
   { to: "/mailtrap", label: "nav.mailtrap", icon: FlaskConical, group: "mail", badge: "mailtrap", module: "mailtrap" },
   { to: "/links", label: "nav.links", icon: MousePointerClick, group: "mail", module: "link_protection" },
   { to: "/archive", label: "nav.archive", icon: Archive, group: "mail", module: "archive" },

@@ -6,6 +6,12 @@
 #   mf-queuectl show ID            the full message (headers and body)
 #   mf-queuectl release ID         release from quarantine, delivery continues
 #   mf-queuectl delete ID          delete from quarantine
+# The mail queue (everything except hold, so never the quarantine):
+#   mf-queuectl list-queue         JSON lines of messages in the incoming, active and deferred queues
+#   mf-queuectl delete-queued      delete the queue IDs read from stdin (one per line) from those queues
+#   mf-queuectl delete-all-deferred  delete every message in the deferred queue
+#   mf-queuectl retry              try the deferred queue IDs read from stdin again right away
+#   mf-queuectl flush              try every deferred message again right away
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
@@ -18,11 +24,48 @@ in_hold() {
   postqueue -j | jq -e --arg id "$id" 'select(.queue_name == "hold" and .queue_id == $id)' >/dev/null || { echo "not_in_quarantine" >&2; exit 3; }
 }
 
+# Valid queue IDs from stdin (others are ignored), limited to messages that are
+# in one of the given queues right now.
+ids_in() {
+  local queues=$1
+  postqueue -j | jq -r --arg q "$queues" 'select(.queue_name as $n | $q | split(",") | index($n)) | .queue_id' | sort -u >"$tmp/queued"
+  grep -E '^[0-9A-Za-z]{5,20}$' "$tmp/in" | sort -u | comm -12 - "$tmp/queued" || true
+}
+# postsuper reports "postsuper: Deleted: N messages" on stderr.
+deleted_count() { sed -n 's/.*Deleted: \([0-9]*\) message.*/\1/p' "$1" | tail -n1; }
+
 case $action in
+  list-queue) postqueue -j | jq -c 'select(.queue_name != "hold") | {queue_name, queue_id, arrival_time, message_size, sender, recipients: [.recipients[] | {address, delay_reason}]}' ;;
+  delete-queued|retry)
+    tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+    head -c 2000000 >"$tmp/in"
+    if [[ $action == delete-queued ]]; then
+      ids_in incoming,active,deferred >"$tmp/ids"
+      if [[ -s $tmp/ids ]]; then
+        postsuper -d - incoming active deferred <"$tmp/ids" 2>"$tmp/err" >/dev/null || true
+      fi
+      n=$(deleted_count "$tmp/err"); echo "{\"deleted\": ${n:-0}}"
+    else
+      ids_in deferred >"$tmp/ids"
+      n=0
+      while read -r qid; do postqueue -i "$qid" >/dev/null 2>&1 && n=$((n + 1)); done <"$tmp/ids"
+      echo "{\"retried\": $n}"
+    fi
+    ;;
+  delete-all-deferred)
+    tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+    postsuper -d ALL deferred </dev/null 2>"$tmp/err" >/dev/null || true
+    n=$(deleted_count "$tmp/err"); echo "{\"deleted\": ${n:-0}}"
+    ;;
+  flush)
+    n=$(postqueue -j | jq -s '[.[] | select(.queue_name == "deferred")] | length')
+    postqueue -f >/dev/null 2>&1
+    echo "{\"retried\": $n}"
+    ;;
   summary) postqueue -j | jq -cs 'reduce .[] as $m ({}; .[$m.queue_name] += 1)' ;;
   list-hold) postqueue -j | jq -c 'select(.queue_name == "hold") | {queue_id, arrival_time, message_size, sender, recipients: [.recipients[].address]}' ;;
   show) need_id; in_hold; postcat -bh -q "$id" ;;
   release) need_id; in_hold; postsuper -H "$id" >/dev/null 2>&1 ;;
   delete) need_id; in_hold; postsuper -d "$id" hold >/dev/null 2>&1 ;;
-  *) echo "usage: mf-queuectl summary|list-hold|show ID|release ID|delete ID" >&2; exit 2 ;;
+  *) echo "usage: mf-queuectl summary|list-hold|show ID|release ID|delete ID|list-queue|delete-queued|delete-all-deferred|retry|flush" >&2; exit 2 ;;
 esac
