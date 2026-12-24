@@ -19,7 +19,7 @@ type Hits = {
 
 type Item = { id: string; group: string; icon: LucideIcon; title: string; sub?: string; run: () => void; words?: string };
 
-export type PaletteActions = {
+type PaletteActions = {
   setTheme: (t: ThemeChoice) => void;
   setLang: (l: "en" | "nl") => void;
   openInfo: () => void;

@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from email import policy
 from email.message import EmailMessage
 from email.parser import BytesHeaderParser, BytesParser
-from email.utils import getaddresses, parsedate_to_datetime
+from email.utils import getaddresses
 from pathlib import Path
 
 CONFIG = Path(os.environ.get("MAILFILTER_MAILTRAP_CONFIG", "/etc/mailfilter/mailtrap.json"))
@@ -184,13 +184,6 @@ def strip_our_headers(raw: bytes) -> bytes:
 
 def addresses(value: str | None) -> list[str]:
     return [a for _, a in getaddresses([value or ""]) if a]
-
-
-def header_date(msg: EmailMessage) -> float | None:
-    try:
-        return parsedate_to_datetime(str(msg["Date"])).timestamp() if msg["Date"] else None
-    except (TypeError, ValueError, IndexError):
-        return None
 
 
 # ---- retention --------------------------------------------------------------------

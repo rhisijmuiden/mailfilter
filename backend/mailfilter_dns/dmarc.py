@@ -167,9 +167,3 @@ def merge(record: str | None, *, add_rua: str | None = None, policy: str | None 
             if addr[7:].lower() not in rua_addresses({"rua": cur}):
                 parts[idx] = "rua=" + ",".join([u.strip() for u in cur.split(",") if u.strip()] + [addr])
     return "; ".join(parts)
-
-
-def report_auth_name(policy_domain: str, rua_domain: str) -> str:
-    """Name of the record that allows reports for ``policy_domain`` to go to
-    an address in another domain (RFC 7489 7.1)."""
-    return f"{policy_domain}._report._dmarc.{rua_domain}"

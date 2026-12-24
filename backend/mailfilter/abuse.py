@@ -199,7 +199,7 @@ def held_messages(db: Session, h: OutboundHold) -> list[str]:
     account, ip = _source_columns()
     match = account == h.value if h.kind == "account" else ip == h.value
     return list(db.execute(select(TraceMessage.queue_id).where(
-        TraceMessage.status == "held", TraceMessage.done.is_(False), match)).scalars())
+        TraceMessage.status == "held", ~TraceMessage.done, match)).scalars())
 
 
 def release(db: Session, h: OutboundHold, user: User, held_mail: Literal["deliver", "delete", "keep"],

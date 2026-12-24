@@ -232,7 +232,7 @@ export function RelayDrawer({ domain: initial, name, readOnly, admin, onClose, o
 
 // ---- who may send: relay IPs and SMTP accounts --------------------------------------------
 
-export function Senders({ domain }: { domain: string }) {
+function Senders({ domain }: { domain: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const nets = useQuery({ queryKey: ["gw-nets"], queryFn: () => api.get<Network[]>("/gateway/relay-networks") });
@@ -335,7 +335,7 @@ function RecordBlock({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function DnsRecords({ domain }: { domain: DomainRow }) {
+function DnsRecords({ domain }: { domain: DomainRow }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const check = useCheck(domain.name);

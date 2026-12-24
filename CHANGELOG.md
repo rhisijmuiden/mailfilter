@@ -17,9 +17,20 @@
 - Packages that are already there are not fetched again, so the template installs without the Debian mirrors.
 - CrowdSec's local API moves from 127.0.0.1:8080 to 127.0.0.1:8180, so it no longer clashes with the setup wizard or the web interface on port 8080 (proxy and http mode).
 
+### Security and maintenance
+- Dependencies with known CVEs updated: React Router 7.18 (open redirect and ReDoS advisories), i18next 27 / react-i18next 18, and minimum versions for Starlette 1.3.1, FastAPI 0.135, cryptography 50 and dnspython 2.9.2.
+- Updates now also upgrade the Python libraries that are already installed (before, an existing server kept its old versions as long as they met the minimum, so their security fixes never arrived).
+- Mail queue: customers see only their own recipients (and delay reasons) of mail they receive, and cannot delete a message that also goes to another organisation. Retrying still works.
+- Quarantine: a customer cannot release or delete a message that is also addressed to another organisation; an administrator can.
+- Proxmox template: the setup wizard on port 8080 (first login admin / Mailfilter) only answers private networks (10/8, 172.16/12, 192.168/16, fc00::/7). It shows as a locked "Setup wizard" rule under System › Firewall until the setup is finished. Bare Debian installs (random one-time password) are unchanged.
+- Smaller fixes: the recipient test accepts only a plain mailbox, Mailtrap mailboxes are closed for customers while the module is off, a Subject with an encoded line break no longer breaks Mailtrap forwarding, password reset and two-factor tokens refuse to work without APP_SECRET, and a changed reset e-mail address is written to the audit log.
+- Unused code, translations and exports removed.
+
 ### Fixes
 - System mail for the server's own name (cron and service mail to `root@<hostname>`) is delivered locally again. Before, Postfix's virtual agent kept stopping with `bad string length 0 < 1: virtual_mailbox_base` and the mail stayed in the queue.
 - Rspamd 3.11 and newer no longer crash on the inbound throttling rule (`settings.lua: attempt to index local 'res'`): it no longer uses a `/0` network.
+- Audit log: archive searches show as "Searched the archive" again (the text was filed under the wrong key).
+- Faster dashboard live view, quarantine counter and mail trace lists on busy servers: the open-quarantine index is used again, a new index on the last activity of a message (migration 0025), and lists no longer fetch the Rspamd symbols they do not show.
 
 ### Network & web access
 - IPv4 and IPv6 listen address of the web interface (an address, all or none) and its port, under System › Network & web access, in the wizard and as `--web-listen-v4` / `--web-listen-v6`.

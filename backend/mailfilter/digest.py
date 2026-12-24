@@ -164,7 +164,7 @@ def collect(db: Session, now: datetime | None = None, domains: set[str] | None =
     last = dict(db.execute(select(DigestSent.recipient, DigestSent.sent_at)).all())
     rows = db.execute(
         select(TraceMessage)
-        .where(TraceMessage.status == "quarantined", TraceMessage.done.is_(False), TraceMessage.direction == "inbound")
+        .where(TraceMessage.status == "quarantined", ~TraceMessage.done, TraceMessage.direction == "inbound")
         .order_by(TraceMessage.first_seen.desc())
     ).scalars().all()
     reports: dict[str, Report] = {}

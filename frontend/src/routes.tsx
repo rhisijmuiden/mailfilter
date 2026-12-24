@@ -45,7 +45,7 @@ const Firewall = lazy(() => import("./pages/Firewall"));
 
 // reseller: also open to reseller logins, which only get these routes.
 // module: shows "this module is switched off" instead while the module is off (System > Modules).
-export type AppRoute = { path: string; element: (me: Me) => ReactNode; adminOnly?: boolean; reseller?: boolean; module?: ModuleKey };
+type AppRoute = { path: string; element: (me: Me) => ReactNode; adminOnly?: boolean; reseller?: boolean; module?: ModuleKey };
 
 export const ROUTES: AppRoute[] = [
   { path: "/", element: (me) => <Dashboard me={me} /> },

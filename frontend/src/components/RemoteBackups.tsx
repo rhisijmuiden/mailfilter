@@ -7,8 +7,8 @@ import { Card, Drawer, ErrorText, Field, Loading, formatDate, useToast } from ".
 import { api } from "../lib/api";
 import type { Job } from "../lib/jobs";
 
-export type Protocol = "ftp" | "ftps" | "scp";
-export type RemoteSettings = {
+type Protocol = "ftp" | "ftps" | "scp";
+type RemoteSettings = {
   enabled: boolean; protocol: Protocol; host: string; port: number; username: string; path: string;
   verify_tls: boolean; encrypt: boolean; keep_full: number;
   has_password: boolean; has_passphrase: boolean; public_key: string; host_keys: string[];

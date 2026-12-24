@@ -67,7 +67,7 @@ def reasons(m: TraceMessage) -> list[str]:
 
 @router.get("", response_model=QuarantineList)
 def list_quarantine(user: CurrentUser, db: DB, q: str = Query("", max_length=320), limit: int = Query(100, ge=1, le=500)) -> QuarantineList:
-    stmt = select(TraceMessage).where(TraceMessage.status == "quarantined", TraceMessage.done.is_(False))
+    stmt = select(TraceMessage).where(TraceMessage.status == "quarantined", ~TraceMessage.done)
     stmt = scope(search(stmt, q), user).order_by(TraceMessage.first_seen.desc())
     rows = db.execute(stmt.limit(limit)).scalars().all()
     # Cross-check with Postfix: hide messages that are no longer in the hold queue.

@@ -138,15 +138,6 @@ def mx_matches(host: str, patterns: list[str]) -> bool:
     return False
 
 
-def parse_sts_txt(v: str) -> dict[str, str]:
-    tags = {}
-    for part in v.split(";"):
-        if "=" in part:
-            k, val = part.split("=", 1)
-            tags[k.strip().lower()] = val.strip()
-    return tags
-
-
 # --- TLS-RPT ---------------------------------------------------------------------
 
 def tlsrpt_value(rua: list[str]) -> str:
