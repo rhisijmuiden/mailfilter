@@ -166,6 +166,9 @@ nft_accept() {
   IFS=$IFS_OLD
 }
 
+# Who may reach the Proxmox template's setup wizard (keep in step with mailfilterctl firewall).
+WIZARD_PRIVATE_NETS=(10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7)
+
 # web_firewall_rules: WEB_RULES for templates/nftables/nftables.conf.
 web_firewall_rules() {
   case $WEB_MODE in
@@ -175,7 +178,13 @@ web_firewall_rules() {
     http)     WEB_RULES=$(nft_accept "$WEB_PORT" "Web interface (plain HTTP)" "${WEB_FROM[@]}") ;;
   esac
   if setup_listener; then
-    WEB_RULES+=$'\n'$(nft_accept 8080 "Setup wizard (closes when the setup is finished)")
+    if [[ -f $MF_ETC/appliance ]]; then
+      # The Proxmox template's wizard starts with the known login admin / Mailfilter:
+      # only reachable from private networks, never from the internet.
+      WEB_RULES+=$'\n'$(nft_accept 8080 "Setup wizard, private networks only (closes when the setup is finished)" "${WIZARD_PRIVATE_NETS[@]}")
+    else
+      WEB_RULES+=$'\n'$(nft_accept 8080 "Setup wizard (closes when the setup is finished)")
+    fi
   fi
 }
 

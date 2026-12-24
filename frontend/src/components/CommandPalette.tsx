@@ -5,7 +5,7 @@ import { AtSign, CornerDownLeft, Info, Languages, LogOut, Mail, Monitor, Moon, S
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { api, qs } from "../lib/api";
 import type { NavItem } from "../nav";
 import { formatDate } from "./ui";
@@ -19,7 +19,7 @@ type Hits = {
 
 type Item = { id: string; group: string; icon: LucideIcon; title: string; sub?: string; run: () => void; words?: string };
 
-export type PaletteActions = {
+type PaletteActions = {
   setTheme: (t: ThemeChoice) => void;
   setLang: (l: "en" | "nl") => void;
   openInfo: () => void;

@@ -277,7 +277,7 @@ PKGS=(postfix postfix-lmdb postfix-ldap rspamd redis-server clamav-daemon clamav
 # Debian mirrors (security updates come from unattended-upgrades).
 MISSING=()
 for p in "${PKGS[@]}"; do
-  dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'install ok installed' || MISSING+=("$p")
+  [[ $(dpkg-query -W -f='${Status}' "$p" 2>/dev/null) == *'install ok installed'* ]] || MISSING+=("$p")
 done
 if [[ ${#MISSING[@]} -gt 0 ]]; then
   info "Installing: ${MISSING[*]}"
@@ -288,7 +288,7 @@ else
 fi
 # Postfix replaces Debian's default Exim; clean up what is left of it
 if dpkg -l 'exim4*' 2>/dev/null | grep '^[ri]i' >/dev/null; then run apt-get purge -y 'exim4*'; fi
-if dpkg-query -W -f='${Status}' crowdsec-firewall-bouncer 2>/dev/null | grep -q 'install ok installed'; then
+if [[ $(dpkg-query -W -f='${Status}' crowdsec-firewall-bouncer 2>/dev/null) == *'install ok installed'* ]]; then
   :
 elif apt-cache show crowdsec-firewall-bouncer >/dev/null 2>&1; then
   run apt-get install -y --no-install-recommends crowdsec-firewall-bouncer

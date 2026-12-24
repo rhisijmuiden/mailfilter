@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 // Live progress of an update, backup or restore, as a timeline of steps.
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -5,9 +6,9 @@ import { isActive, useJob, type Job, type JobStep } from "../lib/jobs";
 import { api } from "../lib/api";
 
 // Installer steps (the setup's install job) are translated by their English title.
-export const installSlug = (title: string) => title.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+const installSlug = (title: string) => title.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 
-export function stepText(t: (k: string, o?: Record<string, unknown>) => string, s: JobStep) {
+function stepText(t: TFunction, s: JobStep) {
   if (!s.key) return s.text;
   if (s.key === "install") return t(`install_steps.${installSlug(s.params?.title ?? s.text)}`, { defaultValue: s.text });
   const params = { ...(s.params ?? {}) } as Record<string, unknown>;

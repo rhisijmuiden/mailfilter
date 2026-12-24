@@ -9,7 +9,7 @@ import GatewayError from "./GatewayError";
 import { Card, formatDate, Modal, useToast } from "./ui";
 
 /** Why a sender was paused, in the user's language. */
-export function holdReason(h: Hold, t: TFunction): string {
+function holdReason(h: Hold, t: TFunction): string {
   if (h.reason === "spam") return t("holds.why_spam", h.detail);
   if (h.reason === "volume") return t("holds.why_volume", h.detail);
   return t("holds.why_manual");

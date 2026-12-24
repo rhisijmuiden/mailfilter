@@ -143,7 +143,7 @@ export function Loading() {
   return <Skeleton />;
 }
 
-export type ToastKind = "success" | "error" | "info";
+type ToastKind = "success" | "error" | "info";
 type ToastCtx = (msg: string, kind?: ToastKind) => void;
 type ToastItem = { id: number; msg: string; kind: ToastKind; leaving?: boolean };
 const ToastContext = createContext<ToastCtx>(() => {});

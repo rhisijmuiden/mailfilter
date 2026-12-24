@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, CheckCircle2, Globe, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 import { DataTable, type Column } from "../components/DataTable";
 import GatewayError from "../components/GatewayError";
 import RecipientSection, { RecipientTag } from "../components/RecipientCheck";

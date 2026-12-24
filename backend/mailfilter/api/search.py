@@ -11,7 +11,7 @@ from sqlalchemy import func, or_, select
 
 from ..deps import DB, CurrentUser, visible_domains
 from ..models import Domain, TraceMessage, User
-from .trace import _like, scope, search, visible_recipients
+from .trace import WITHOUT_SYMBOLS, _like, scope, search, visible_recipients
 
 router = APIRouter(prefix="/search", tags=["search"])
 
@@ -51,7 +51,7 @@ def quick_search(user: CurrentUser, db: DB, q: str = Query("", max_length=320), 
     pat = _like(q.lower())
 
     since = datetime.now(timezone.utc) - timedelta(days=DAYS)
-    stmt = scope(search(select(TraceMessage).where(TraceMessage.first_seen >= since), q), user)
+    stmt = scope(search(select(TraceMessage).options(*WITHOUT_SYMBOLS).where(TraceMessage.first_seen >= since), q), user)
     rows = db.execute(stmt.order_by(TraceMessage.first_seen.desc(), TraceMessage.queue_id).limit(limit)).scalars().all()
     messages = [
         MessageHit(queue_id=m.queue_id, at=m.first_seen, sender=m.sender,

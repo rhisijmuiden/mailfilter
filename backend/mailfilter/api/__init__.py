@@ -4,7 +4,7 @@ from fastapi import APIRouter
 
 from ..modules import require
 from . import (abuse, apikeys, archive, audit, auth, backup, bimi, branding, cloud, cluster, dashboard, digest, dkim, dmarc, dns, feedback, firewall, gateway, links, lists, logs, mailtrap,
-               modules, monthly, notify, pmg_import, quarantine, queue, rules, search, smtp, snmp, sysstats, system, tasks, trace, usage, users, v1)
+               modules, monthly, notify, pmg_import, quarantine, queue, rules, search, smtp, snmp, sysstats, system, tasks, trace, usage, users)
 
 router = APIRouter(prefix="/api")
 router.include_router(auth.router)

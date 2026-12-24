@@ -44,6 +44,9 @@ MAX_NETS = 200
 MAX_CUSTOM = 100
 IMAP_PORT = 993
 WIZARD_PORT = 8080
+# The Proxmox template's wizard starts with the known login admin / Mailfilter, so
+# there it is only reachable from private networks (same list as install/lib/web.sh).
+WIZARD_PRIVATE_NETS = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"]
 _KEY = re.compile(r"^[a-z][a-z0-9_-]{0,39}$")
 _PORT = re.compile(r"^(\d{1,5})(?:-(\d{1,5}))?(?:/(tcp|udp))?$")
 
@@ -305,7 +308,7 @@ def _dropins() -> list[dict]:
     return out
 
 
-BUILTIN_KEYS = {"smtp", "submission", "web", "ssh", "mailtrap_imap"}
+BUILTIN_KEYS = {"smtp", "submission", "web", "setup_wizard", "ssh", "mailtrap_imap"}
 
 
 def context() -> dict:
@@ -323,6 +326,7 @@ def context() -> dict:
         "web_from": _safe_nets(e.get("MF_WEB_FROM", "")),
         "trusted_proxies": _safe_nets(e.get("MF_TRUSTED_PROXIES", "")),
         "wizard": (paths.etc() / "setup-wizard-pending").exists(),
+        "appliance": (paths.etc() / "appliance").exists(),
         "ssh_ports": _ssh_ports(),
         "relay_ports": _relay_ports(),
         "relay_names": names,
@@ -383,7 +387,8 @@ def services(cfg: dict, ctx: dict) -> list[dict]:
 
     mode, port = ctx["web_mode"], ctx["web_port"]
     web_ports = {"public": ["80/tcp", "443/tcp"], "internal": ["80/tcp", f"{port}/tcp"]}.get(mode, [f"{port}/tcp"])
-    if ctx.get("wizard") and not (mode in ("http", "proxy") and port == WIZARD_PORT):
+    wizard = ctx.get("wizard") and not (mode in ("http", "proxy") and port == WIZARD_PORT)
+    if wizard and not ctx.get("appliance"):
         web_ports.append(f"{WIZARD_PORT}/tcp")
     if mode == "proxy":
         auto = ("custom", ctx["trusted_proxies"]) if ctx["trusted_proxies"] else ("open", [])
@@ -393,6 +398,10 @@ def services(cfg: dict, ctx: dict) -> list[dict]:
     else:
         add("web", "web", "Web interface", web_ports, "open", auto_sources=("open", []),
             note="public" if mode == "public" else None)
+
+    if wizard and ctx.get("appliance"):
+        add("setup_wizard", "web", "Setup wizard", [f"{WIZARD_PORT}/tcp"], "custom", locked="wizard",
+            auto_sources=("custom", list(WIZARD_PRIVATE_NETS)))
 
     if ctx["ssh_ports"]:
         auto = ("management", list(cfg["management"])) if cfg["management"] else ("open", [])

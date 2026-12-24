@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Copy, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router";
 import { SpamReport } from "../components/SpamReport";
 import { Direction, Reason, RoutePicture, StatusPill } from "../components/TraceBits";
 import { DataTable, type Column } from "../components/DataTable";

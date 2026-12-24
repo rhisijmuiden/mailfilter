@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CircleCheck, Info, OctagonAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import BlacklistAlert from "../components/BlacklistAlert";
 import { BarList, Legend, Sparkline, StackedColumns, type Series } from "../components/charts";
 import { LiveFlow } from "../components/LiveFlow";

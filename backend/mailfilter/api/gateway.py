@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import re
 import secrets
 from typing import Literal
 
@@ -700,6 +701,9 @@ def set_recipients(domain_id: int, body: RecipientsIO, request: Request, admin: 
     return _recipients_out(dom, route)
 
 
+_LOCAL_PART = re.compile(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}")
+
+
 @router.post("/domains/{domain_id}/recipients/test")
 def test_recipient(domain_id: int, body: RecipientTestIn, user: CurrentUser, db: DB) -> dict:
     dom, route = _visible_route(db, user, domain_id)
@@ -715,7 +719,10 @@ def test_recipient(domain_id: int, body: RecipientTestIn, user: CurrentUser, db:
     address = body.address.strip().lower()
     if "@" not in address:
         address = f"{address}@{dom.name}"
-    if address.rpartition("@")[2] != dom.name:
+    local, _, domain = address.rpartition("@")
+    # A plain mailbox only: no spaces, CR/LF or other characters that could end up
+    # as extra commands in the SMTP callout.
+    if domain != dom.name or not _LOCAL_PART.fullmatch(local):
         raise HTTPException(422, problems_detail([mfc.Problem(
             "address", "recipient_invalid", f"Enter an address of {dom.name}.", f"Vul een adres van {dom.name} in.")]))
     return recipients.test_address(probe, address)

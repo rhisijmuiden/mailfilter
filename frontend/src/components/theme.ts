@@ -14,7 +14,7 @@ function saved(): ThemeChoice {
   return "system";
 }
 
-export function applyTheme(choice: ThemeChoice) {
+function applyTheme(choice: ThemeChoice) {
   const root = document.documentElement;
   if (choice === "system") delete root.dataset.theme;
   else root.dataset.theme = choice;

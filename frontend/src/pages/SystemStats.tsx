@@ -1,10 +1,11 @@
+import type { TFunction } from "i18next";
 // Statistics > System: how the server is doing right now (tiles, refreshed every
 // few seconds) and over time (graphs from the per-minute samples).
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CircleCheck, Database, HardDrive, OctagonAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { BarList, Legend, LineChart, Meter, type Series } from "../components/charts";
 import { Card, ErrorText, PageHead, Skeleton, SkeletonTiles, formatDate } from "../components/ui";
 import { api } from "../lib/api";
@@ -35,7 +36,7 @@ export function bytes(n: number | null | undefined, digits = 1): string {
 const rate = (n: number | null | undefined) => (n === null || n === undefined ? "–" : `${bytes(n)}/s`);
 const pctText = (n: number | null | undefined) => (n === null || n === undefined ? "–" : `${n.toFixed(n >= 10 ? 0 : 1)}%`);
 
-function duration(sec: number, t: (k: string, o?: Record<string, unknown>) => string): string {
+function duration(sec: number, t: TFunction): string {
   const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
   if (d) return t("sysstats.uptime_dh", { d, h });
   if (h) return t("sysstats.uptime_hm", { h, m });

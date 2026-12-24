@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Check, Clock, Cloud, Copy, ExternalLink, Info, Lock, Pencil, Plus, RefreshCw, Rocket, Save, ShieldCheck, Trash2, Undo2, X } from "lucide-react";
 import { Suspense, lazy, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 import { PublicHttpsNotice } from "../components/PublicHttpsNotice";
 import { Card, ErrorText, Field, Loading, Modal, PageHead, formatDate, useToast } from "../components/ui";
 import { ApiError, api } from "../lib/api";

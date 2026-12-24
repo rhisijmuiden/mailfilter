@@ -11,7 +11,6 @@ import argparse
 import json
 import os
 import sys
-from dataclasses import asdict
 
 from . import blacklist, dkim, dmarc, domaincheck, golive, lookup, publish, spf
 from .cloudflare import Cloudflare, CloudflareError

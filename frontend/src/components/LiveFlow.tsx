@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { api, qs } from "../lib/api";
 import { Legend, StackedColumns, type Series } from "./charts";
 import { Card, Skeleton } from "./ui";

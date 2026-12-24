@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 // Audit log: who changed what and when. Admins see everything; customers see
 // their own actions and the entries about their own domains.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -57,7 +58,7 @@ function useDebounced<T>(value: T, ms = 300): T {
   return v;
 }
 
-export function actionLabel(t: (k: string, o?: Record<string, unknown>) => string, action: string): string {
+export function actionLabel(t: TFunction, action: string): string {
   const key = action.replace(/\./g, "_");
   const generic = action.replace(/[._]/g, " ");
   if (action.startsWith("dns.publish.")) return t("audit.actions.dns_publish", { kind: action.slice(12).toUpperCase() });

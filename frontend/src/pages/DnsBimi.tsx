@@ -6,7 +6,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Award, Check, Cloud, FileBadge, Image, Info, ShieldCheck, Trash2, Upload, Wand2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 import { ErrorText, Field, Loading, formatDate, useToast } from "../components/ui";
 import { ApiError, api } from "../lib/api";
 import { Code, CopyBtn, Pill, PublishModal } from "./Dns";

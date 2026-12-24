@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 // System > Scheduled tasks: application update, nightly OS package updates (apt upgrade)
 // and a full system upgrade (apt dist-upgrade). mailfilterctl runs them as root on the
 // schedule set here; every run gets a log and a status mail.
@@ -35,7 +36,7 @@ function weekdayName(i: number, lang: string) {
   return new Date(2024, 0, 1 + i).toLocaleDateString(lang === "nl" ? "nl-NL" : "en-GB", { weekday: "long" });
 }
 
-function scheduleText(t: (k: string, o?: Record<string, unknown>) => string, c: TaskConfig, lang: string) {
+function scheduleText(t: TFunction, c: TaskConfig, lang: string) {
   if (c.frequency === "weekly") return t("tasks.when_weekly", { day: weekdayName(c.weekday, lang), time: c.time });
   if (c.frequency === "monthly") return t("tasks.when_monthly", { day: c.day, time: c.time });
   return t("tasks.when_daily", { time: c.time });

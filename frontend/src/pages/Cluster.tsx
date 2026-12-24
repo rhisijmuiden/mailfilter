@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 // System > Cluster: several Mailfilter servers that keep the same configuration.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpCircle, Check, Copy, KeyRound, LifeBuoy, LogOut, Mail, Network, Pencil, RefreshCw, Server, Trash2, UserPlus } from "lucide-react";
@@ -51,7 +52,7 @@ function ClusterError({ error }: { error: unknown }) {
   );
 }
 
-export function nodeError(t: (k: string, o?: any) => string, raw: string) {
+export function nodeError(t: TFunction, raw: string) {
   const [code, ...rest] = raw.split(":");
   const text = t(`cluster.err.${code.replace(/^peer_/, "")}`, { defaultValue: "" });
   return text ? `${text}${rest.length && code !== "auth_failed" ? ` (${rest.join(":").trim()})` : ""}` : raw;

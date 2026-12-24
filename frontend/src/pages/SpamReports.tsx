@@ -6,7 +6,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { Ban, Copy, Flag, GraduationCap, Hourglass, Search, ShieldOff, ThumbsUp, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { DataTable, type Column } from "../components/DataTable";
 import { Card, ErrorText, Field, PageHead, SkeletonTiles, formatDate, useToast } from "../components/ui";
 import { api, qs } from "../lib/api";

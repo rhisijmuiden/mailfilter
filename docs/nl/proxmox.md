@@ -66,7 +66,11 @@ Druk in de console op Enter als er nog *being prepared* staat. Na inloggen als r
 
 ## 5. Installatiewizard
 
-Open het adres in je browser en log in met **admin** / **Mailfilter**. De wizard opent vanzelf:
+Open het adres in je browser en log in met **admin** / **Mailfilter**.
+
+Omdat deze login bekend is, antwoordt de wizard op poort 8080 alleen aan privénetwerken (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 en IPv6 fc00::/7). Heeft de container alleen een publiek adres, rond de installatie dan af vanaf een machine in hetzelfde privénetwerk, of tijdelijk via een SSH-tunnel (`ssh -L 8080:127.0.0.1:8080 root@<container>`).
+
+De wizard opent vanzelf:
 
 1. **Je login**: je eigen gebruikersnaam (bijvoorbeeld `admin` of je naam), je e-mailadres voor een vergeten wachtwoord, en **je eigen wachtwoord**.
 2. **Tweestapsaanmelding**: optioneel; aanbevolen als de server direct aan internet hangt. Kan ook later onder *Mijn account*.

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, ShieldCheck, ShieldOff, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 import { DataTable, type Column } from "../components/DataTable";
 import { useTranslation } from "react-i18next";
 import { Card, Drawer, ErrorText, Field, PageHead, formatDate, useToast } from "../components/ui";

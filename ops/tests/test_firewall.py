@@ -57,6 +57,16 @@ def test_web_follows_web_access(fw):
     assert keys()["web"]["ports"] == ["8080/tcp"]
     (fw / "mailfilter.env").write_text("MF_WEB_MODE=internal\nMF_WEB_PORT=8443\n")
     assert keys()["web"]["ports"] == ["80/tcp", "8443/tcp", "8080/tcp"]
+    # Proxmox template (known first login): the wizard is a locked rule for private networks only
+    (fw / "appliance").write_text("branch=test\n")
+    k = keys(firewall.validate({"services": {"setup_wizard": {"mode": "open"}}}))
+    assert k["web"]["ports"] == ["80/tcp", "8443/tcp"]
+    assert k["setup_wizard"]["ports"] == ["8080/tcp"] and k["setup_wizard"]["locked"] == "wizard"
+    assert k["setup_wizard"]["effective"] == {"mode": "custom", "sources": firewall.WIZARD_PRIVATE_NETS}
+    nft = firewall.render(firewall.validate({}), firewall.context())
+    assert "8080" in nft and "10.0.0.0/8" in nft and "fc00::/7" in nft
+    (fw / "setup-wizard-pending").unlink()
+    assert "setup_wizard" not in keys()
 
 
 def test_validate():

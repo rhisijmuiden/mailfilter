@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from ..audit import audit, domain_of
-from ..deps import DB, CurrentUser, visible_domains
+from ..deps import DB, CurrentUser, address_in_domains, visible_domains
 from ..models import QuarantineAction, TraceMessage
 from ..queuectl import QueueError, delete, held_ids, learn, raw_message, release
 from .trace import MessageOut, get_visible, message_out, scope, search
@@ -67,7 +67,7 @@ def reasons(m: TraceMessage) -> list[str]:
 
 @router.get("", response_model=QuarantineList)
 def list_quarantine(user: CurrentUser, db: DB, q: str = Query("", max_length=320), limit: int = Query(100, ge=1, le=500)) -> QuarantineList:
-    stmt = select(TraceMessage).where(TraceMessage.status == "quarantined", TraceMessage.done.is_(False))
+    stmt = select(TraceMessage).where(TraceMessage.status == "quarantined", ~TraceMessage.done)
     stmt = scope(search(stmt, q), user).order_by(TraceMessage.first_seen.desc())
     rows = db.execute(stmt.limit(limit)).scalars().all()
     # Cross-check with Postfix: hide messages that are no longer in the hold queue.
@@ -144,6 +144,12 @@ def _decide(queue_id: str, body: DecisionIn, request: Request, user, db, action:
     m = _held_message(db, user, queue_id)
     if action == "released" and is_virus(m) and not user.is_admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "virus_admin_only")
+    mine = visible_domains(user)
+    if mine is not None and not address_in_domains(m.sender, mine) and \
+            any(not address_in_domains(r.address, mine) for r in m.recipients):
+        # Releasing or deleting acts on every recipient: a customer may not decide
+        # for another company's recipients of the same message.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "shared_message_admin_only")
     learned = None
     if body.learn:
         kind = "ham" if action == "released" else "spam"

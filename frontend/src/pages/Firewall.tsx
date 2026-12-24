@@ -50,7 +50,7 @@ const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 
 // i18n key of a service: built-ins and SNMP have their own text, the rest share one per kind.
 function svcKey(s: Service): string {
-  if (["smtp", "submission", "web", "ssh", "mailtrap_imap", "snmp"].includes(s.key)) return s.key;
+  if (["smtp", "submission", "web", "setup_wizard", "ssh", "mailtrap_imap", "snmp"].includes(s.key)) return s.key;
   return s.kind === "relay" ? "relay" : "module";
 }
 
@@ -278,6 +278,7 @@ function Services({ d, cfg, set }: { d: State; cfg: Config; set: (p: Partial<Con
                   </div>
                 )}
                 {s.locked === "proxy" && <div className="callout" style={{ marginTop: 8 }}><Globe aria-hidden /><div>{t("fw.web_proxy_locked")}</div></div>}
+                {s.locked === "wizard" && <div className="callout" style={{ marginTop: 8 }}><Globe aria-hidden /><div>{t("fw.wizard_private_locked")}</div></div>}
                 {s.key === "web" && s.note === "public" && mode !== "auto" && mode !== "open" && (
                   <div className="callout warn" style={{ marginTop: 8 }}><AlertTriangle aria-hidden /><div>{t("fw.web_public_warn")}</div></div>
                 )}

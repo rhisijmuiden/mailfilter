@@ -17,7 +17,7 @@ from ..models import OutboundHold, TraceMessage, TraceRecipient
 from ..queuectl import QueueError, summary
 from ..settings import get_settings
 from ..explain import text
-from .trace import scope, visible_recipients
+from .trace import WITHOUT_SYMBOLS, scope, visible_recipients
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -209,7 +209,7 @@ def alerts(db, user, now: datetime, queue: dict[str, int] | None) -> list[Alert]
                              params={"count": len(paused), "senders": ", ".join(paused[:3])}, link="/relay"))
 
     held = db.execute(scope(select(func.count()).select_from(TraceMessage).where(
-        TraceMessage.status == "quarantined", TraceMessage.done.is_(False)), user)).scalar_one()
+        TraceMessage.status == "quarantined", ~TraceMessage.done), user)).scalar_one()
     if held:
         out.append(Alert(level="info", code="quarantine", params={"count": held}, link="/quarantine"))
     return out
@@ -310,7 +310,7 @@ def live(
             setattr(buckets[key], cat, n)
 
     # Newest activity first: a message moves to the top again when its status changes.
-    stmt = select(TraceMessage, category().label("cat")).where(TraceMessage.last_seen >= now - timedelta(hours=24))
+    stmt = select(TraceMessage, category().label("cat")).options(*WITHOUT_SYMBOLS).where(TraceMessage.last_seen >= now - timedelta(hours=24))
     if direction != "all":
         stmt = stmt.where(TraceMessage.direction == direction)
     stmt = scope(stmt, user).order_by(TraceMessage.last_seen.desc(), TraceMessage.queue_id).limit(limit)
