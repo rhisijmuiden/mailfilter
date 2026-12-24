@@ -49,7 +49,7 @@ type Props<T> = {
   rowClass?: (row: T) => string | undefined;
 };
 
-export function useMediaQuery(query: string): boolean {
+function useMediaQuery(query: string): boolean {
   const get = () => typeof window !== "undefined" && window.matchMedia(query).matches;
   const [match, setMatch] = useState(get);
   useEffect(() => {

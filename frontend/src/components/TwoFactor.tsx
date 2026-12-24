@@ -30,7 +30,7 @@ function CodeInput({ value, onChange, id, autoFocus }: { value: string; onChange
   );
 }
 
-export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const text = codes.join("\n");

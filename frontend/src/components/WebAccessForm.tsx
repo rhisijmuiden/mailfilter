@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Field } from "./ui";
 
 export type Mode = "public" | "internal" | "proxy" | "http";
-export const MODES: Mode[] = ["public", "internal", "proxy", "http"];
+const MODES: Mode[] = ["public", "internal", "proxy", "http"];
 export const MODE_ICONS: Record<Mode, LucideIcon> = { public: Globe, internal: Lock, proxy: Shuffle, http: ShieldAlert };
 
 export type WebState = {
@@ -16,7 +16,7 @@ export type WebState = {
 // listen: "" = every address, "none" = not on that IP version, else the address
 export type WebForm = { mode: Mode; port: string; url: string; proxies: string; from: string; v4: string; v6: string };
 
-export const lines = (s: string) => s.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
+const lines = (s: string) => s.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
 export const DEFAULT_PORT: Record<Mode, string> = { public: "443", internal: "443", proxy: "8080", http: "80" };
 
 export function formFrom(d: WebState): WebForm {

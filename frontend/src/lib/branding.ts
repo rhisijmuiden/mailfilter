@@ -38,7 +38,7 @@ export function onColor(hex: string): string {
 }
 
 /** CSS that swaps the house-style colours for the chosen ones, in light and dark mode. */
-export function brandingCss(b: Pick<Branding, "accent" | "primary">): string {
+function brandingCss(b: Pick<Branding, "accent" | "primary">): string {
   if (b.accent.toUpperCase() === DEFAULT_BRANDING.accent && b.primary.toUpperCase() === DEFAULT_BRANDING.primary) return "";
   const light = `--accent-grad:${b.accent};--koraal:${b.accent};--accent:${b.accent};--on-accent:${onColor(b.accent)};--nacht:${b.primary};` +
     `--accent-text:color-mix(in srgb,${b.accent} 62%,#000);--accent-soft:color-mix(in srgb,${b.accent} 14%,#fff)`;
