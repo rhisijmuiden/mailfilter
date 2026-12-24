@@ -17,8 +17,8 @@ echo "Mailfilter: first boot, preparing this server (about a minute)"
 # The address from Proxmox (static or DHCP); the console shows it. At most 30 seconds:
 # without a default route the setup still works on the local network.
 for _ in $(seq 15); do
-  ip -4 route show default | grep -q . && break
-  ip -6 route show default | grep -q . && break
+  [[ -n $(ip -4 route show default) ]] && break
+  [[ -n $(ip -6 route show default) ]] && break
   sleep 2
 done
 

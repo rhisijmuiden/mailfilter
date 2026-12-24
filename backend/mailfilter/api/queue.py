@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from ..audit import audit, domain_of
-from ..deps import DB, CurrentUser, visible_domains
+from ..deps import DB, CurrentUser, address_in_domains, visible_domains
 from ..models import TraceMessage
 from ..queuectl import QueueError, delete_all_deferred, delete_queued, flush, queued, retry_queued
 from .trace import scope
@@ -39,6 +39,9 @@ class QueueItem(BaseModel):
     sender: str
     recipients: list[QueueRecipient]
     direction: str | None = None
+    # Not sent: False when a customer sees only part of the message (other
+    # recipients are elsewhere), so they may retry it but not delete it.
+    owned: bool = Field(True, exclude=True)
 
 
 class QueueList(BaseModel):
@@ -98,13 +101,20 @@ def _visible(db, user, items: list[QueueItem]) -> list[QueueItem]:
     for i in range(0, len(ids), 5000):
         stmt = select(TraceMessage.queue_id, TraceMessage.direction).where(TraceMessage.queue_id.in_(ids[i:i + 5000]))
         known.update((qid, d) for qid, d in db.execute(scope(stmt, user)).all())
+    mine = visible_domains(user)
     out = []
     for it in items:
         if it.queue_id in known:
             it.direction = known[it.queue_id]
-            out.append(it)
-        elif visible_domains(user) is None:
-            out.append(it)
+        elif mine is not None:
+            continue
+        if mine is not None and not address_in_domains(it.sender, mine):
+            # Mail they receive: only their own recipients (and delay reasons),
+            # like the mail trace; a message also for others is not theirs to delete.
+            own = [r for r in it.recipients if address_in_domains(r.address, mine)]
+            it.owned = len(own) == len(it.recipients)
+            it.recipients = own
+        out.append(it)
     return out
 
 
@@ -161,16 +171,17 @@ def _no_filter(body: BulkIn) -> bool:
     return not (body.domain.strip() or body.sender.strip() or body.recipient.strip() or body.q.strip())
 
 
-def _targets(db, user, body: BulkIn) -> list[str]:
+def _targets(db, user, body: BulkIn, action: str) -> list[str]:
     """The queue IDs this request may act on: always re-checked against the
-    live queue and the user's scope, so a customer cannot pass foreign IDs."""
+    live queue and the user's scope, so a customer cannot pass foreign IDs or
+    delete a message that also goes to another customer."""
     if body.ids is None and not body.all_matching:
         raise HTTPException(422, "nothing_selected")
     items = [it for it in _load(db, user) if _matches(it, body)]
     if body.ids is not None and not body.all_matching:
         wanted = set(body.ids)
         items = [it for it in items if it.queue_id in wanted]
-    return [it.queue_id for it in items]
+    return [it.queue_id for it in items if it.owned or action != "deleted"]
 
 
 def _audit_domain(user, body: BulkIn) -> str | None:
@@ -193,7 +204,7 @@ def _bulk(action: str, body: BulkIn, request: Request, user, db) -> BulkOut:
         elif action == "retried" and whole_deferred and body.queue in ("all", "deferred"):
             ids, done = None, flush()
         else:
-            ids = _targets(db, user, body)
+            ids = _targets(db, user, body, action)
             done = (delete_queued if action == "deleted" else retry_queued)(ids)
     except QueueError as e:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "queue_unavailable") from e

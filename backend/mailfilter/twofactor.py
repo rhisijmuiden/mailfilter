@@ -137,7 +137,10 @@ def disable(user: User) -> None:
 
 # ---- login challenge ------------------------------------------------------------
 def _sign(payload: bytes) -> str:
-    key = hashlib.sha256(b"mailfilter-2fa:" + get_settings().app_secret.encode()).digest()
+    secret = get_settings().app_secret
+    if not secret:  # never sign with a known (empty) key
+        raise RuntimeError("APP_SECRET is not set")
+    key = hashlib.sha256(b"mailfilter-2fa:" + secret.encode()).digest()
     return base64.urlsafe_b64encode(hmac.new(key, payload, hashlib.sha256).digest()).decode().rstrip("=")
 
 

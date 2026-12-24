@@ -101,7 +101,8 @@ def _can_see(user: User, t: MailTrap) -> bool:
 
 def _box(db, user: User, box_id: int) -> MailTrap:
     t = db.get(MailTrap, box_id)
-    if t is None or not _can_see(user, t):
+    # With the module off, only admins still reach the mailboxes (like the menu).
+    if t is None or not _can_see(user, t) or (not user.is_admin and not mailtrap_enabled(db)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
     return t
 
@@ -367,7 +368,8 @@ def forward(box_id: int, msg_id: str, request: Request, user: CurrentUser, db: D
     t = _box(db, user, box_id)
     e = _entry(t, msg_id)
     msg = store.parse_headers(e)
-    subject = _decode(msg.get("Subject")) or "(no subject)"
+    # One line: an encoded CR/LF in the caught Subject must not break the new header.
+    subject = " ".join(_decode(msg.get("Subject")).split()) or "(no subject)"
     nl = user.language == "nl"
     text = (f"Opgevangen in Mailtrap-postvak {t.name}. De mail zit als bijlage bij dit bericht.\n"
             if nl else f"Caught in Mailtrap mailbox {t.name}. The mail is attached to this message.\n")
@@ -405,7 +407,7 @@ def release(box_id: int, msg_id: str, request: Request, admin: AdminUser, db: DB
     except (OSError, smtplib.SMTPException) as err:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, {"code": "release_failed", "detail": str(err)[:500]})
     audit(db, request, admin, "mailtrap_released", t.name, recipients=recipients,
-          subject=_decode(msg.get("Subject"))[:200])
+          subject=" ".join(_decode(msg.get("Subject")).split())[:200])
     db.commit()
     return {"sent_to": recipients}
 

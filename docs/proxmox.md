@@ -66,7 +66,11 @@ Press Enter in the console if it still says *being prepared*. You see the same t
 
 ## 5. Setup wizard
 
-Open the address in your browser and log in with **admin** / **Mailfilter**. The wizard opens by itself:
+Open the address in your browser and log in with **admin** / **Mailfilter**.
+
+Because this login is known, the wizard on port 8080 only answers private networks (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 and IPv6 fc00::/7). A container with only a public address: finish the setup from a machine in the same private network, or temporarily over an SSH tunnel (`ssh -L 8080:127.0.0.1:8080 root@<container>`).
+
+The wizard opens by itself:
 
 1. **Your login**: your own user name (for example `admin` or your name), your e-mail address for a forgotten password, and **your own password**.
 2. **Two-factor login**: optional; recommended when the server is directly on the internet. You can also turn it on later under *My account*.

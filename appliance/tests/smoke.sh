@@ -79,7 +79,7 @@ fi
 jq -e '.steps | length > 10' <<<"$out" >/dev/null || fail "the install showed fewer than 10 steps"
 api -f "$S"/api/system/jobs/"$JOB"/log | jq -e '.log | test("Mail server")' >/dev/null || fail "the job log does not show the installer"
 ex grep -q '^MF_HOSTNAME=mf-smoke.example.org$' /etc/mailfilter/mailfilter.env || fail "host name not saved"
-ex postconf -h myhostname | grep -qx mf-smoke.example.org || fail "Postfix has the old host name"
+ex postconf -h myhostname | grep -x mf-smoke.example.org >/dev/null || fail "Postfix has the old host name"
 api -f "$S"/api/system/setup | jq -e '.phase == "configure"' >/dev/null || fail "setup is not in the configure phase after the install"
 
 echo "Chosen web access on 8443, setup still on 8080"
@@ -106,5 +106,5 @@ echo "Services"
 for s in postfix rspamd dovecot postgresql redis-server unbound caddy mailfilter-web mailfilter-tracer; do
   ex systemctl is-active -q "$s" || fail "$s is not running"
 done
-ex /usr/local/sbin/mailfilter users | grep -q '^reinder ' || fail "mailfilter users does not list the admin"
+ex /usr/local/sbin/mailfilter users | grep '^reinder ' >/dev/null || fail "mailfilter users does not list the admin"
 echo "PASS"

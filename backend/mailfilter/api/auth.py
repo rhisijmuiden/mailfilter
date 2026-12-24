@@ -215,13 +215,17 @@ def me(user: CurrentUser, db: DB) -> MeOut:
 
 
 @router.patch("/me", response_model=MeOut)
-def update_me(body: MeUpdate, user: CurrentUser, db: DB) -> MeOut:
+def update_me(body: MeUpdate, request: Request, user: CurrentUser, db: DB) -> MeOut:
     if body.name is not None:
         user.name = body.name.strip()
     if body.language is not None:
         user.language = body.language
     if body.contact_email is not None:
-        user.contact_email = body.contact_email.strip().lower() or None
+        new_contact = body.contact_email.strip().lower() or None
+        if new_contact != user.contact_email:
+            # Password reset links go to this address: keep a trace of every change.
+            audit(db, request, user, "contact_email_changed", user.email, old=user.contact_email, new=new_contact)
+        user.contact_email = new_contact
     db.add(user)
     db.commit()
     return me_out(user, db)

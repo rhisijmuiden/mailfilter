@@ -125,3 +125,25 @@ def test_queue_unavailable(admin, users, monkeypatch):
         assert admin.post("/api/queue/delete", json={"ids": ["DEF001"]}).status_code == 503
     finally:
         settings.get_settings.cache_clear()
+
+
+def test_customer_shared_inbound_message(customer, admin, mailq):
+    """Mail for a customer and another customer: the customer sees only their own
+    recipient and delay reason, can retry it, but cannot delete it for everyone."""
+    state = json.loads(mailq.read_text())
+    state["queue"].append(q("MIX001", "deferred", "x@extern.com", ["a@klant.nl", "secret.person@rhis.nl"],
+                            "451 mailbox full"))
+    mailq.write_text(json.dumps(state))
+    with session() as db:
+        db.add(msg("MIX001", "x@extern.com", [("a@klant.nl", "deferred", None, "", None),
+                                               ("secret.person@rhis.nl", "deferred", None, "", None)],
+                   "deferred", direction="inbound"))
+        db.commit()
+    items = {i["queue_id"]: i for i in customer.get("/api/queue").json()["items"]}
+    assert [r["address"] for r in items["MIX001"]["recipients"]] == ["a@klant.nl"]
+    assert "owned" not in items["MIX001"]
+    assert customer.get("/api/queue?q=secret.person").json()["items"] == []
+    assert customer.post("/api/queue/delete", json={"ids": ["MIX001"]}).json()["done"] == 0
+    assert customer.post("/api/queue/retry", json={"ids": ["MIX001"]}).json()["done"] == 1
+    assert [r["address"] for r in {i["queue_id"]: i for i in admin.get("/api/queue").json()["items"]}["MIX001"]["recipients"]] \
+        == ["a@klant.nl", "secret.person@rhis.nl"]

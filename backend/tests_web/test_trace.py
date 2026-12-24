@@ -148,6 +148,18 @@ def test_customer_cannot_touch_other_domains(customer, trace, queue):
     assert customer.post("/api/quarantine/DDD444/delete", json={}).status_code == 404
 
 
+def test_shared_quarantined_message_is_admin_only(admin, customer, trace, queue):
+    """Spam to klant.nl and rhis.nl (another customer): the customer sees it but may
+    not release or delete it, because that would decide for rhis.nl too."""
+    with session() as db:
+        db.add(TraceRecipient(queue_id="CCC333", address="admin@rhis.nl", status="quarantined", explain="quarantine"))
+        db.commit()
+    for action in ("release", "delete"):
+        r = customer.post(f"/api/quarantine/CCC333/{action}", json={"learn": False})
+        assert r.status_code == 403 and r.json()["detail"] == "shared_message_admin_only"
+    assert admin.post("/api/quarantine/CCC333/release", json={"learn": False}).status_code == 200
+
+
 def test_forged_sender_does_not_expose_other_customers_mail(customer, users):
     """Spam to rhis.nl (another customer) with a forged klant.nl sender is not the
     customer's mail: they may not see, preview or release it. Their own mail to

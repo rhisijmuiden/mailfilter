@@ -215,10 +215,10 @@ PY
     -p "$dir/pid" --persistentDir="$dir/persist"
   sleep 2
   local ok=0
-  snmpget -v2c -c Ci-Community-1 -On 127.0.0.1:16161 "$b.2.2.0" | grep -q 'Gauge32: 7' &&
-    snmpget -v2c -c Ci-Community-1 -On 127.0.0.1:16161 "$b.4.1.0" | grep -q 'Gauge32: 1250' &&
-    snmpget -v3 -l authPriv -u ci -a SHA-512 -A ci-auth-pass -x AES-256 -X ci-priv-pass -On 127.0.0.1:16161 "$b.1.1.0" | grep -q '9.9.9' &&
-    snmpwalk -v2c -c Ci-Community-1 -On 127.0.0.1:16161 "$b.5" | grep -q 'STRING: "/"' &&
+  snmpget -v2c -c Ci-Community-1 -On 127.0.0.1:16161 "$b.2.2.0" | grep 'Gauge32: 7' >/dev/null &&
+    snmpget -v2c -c Ci-Community-1 -On 127.0.0.1:16161 "$b.4.1.0" | grep 'Gauge32: 1250' >/dev/null &&
+    snmpget -v3 -l authPriv -u ci -a SHA-512 -A ci-auth-pass -x AES-256 -X ci-priv-pass -On 127.0.0.1:16161 "$b.1.1.0" | grep '9.9.9' >/dev/null &&
+    snmpwalk -v2c -c Ci-Community-1 -On 127.0.0.1:16161 "$b.5" | grep 'STRING: "/"' >/dev/null &&
     ! snmpget -v1 -c Ci-Community-1 -t 1 -r 0 127.0.0.1:16161 .1.3.6.1.2.1.1.5.0 && ok=1
   kill "$(cat "$dir/pid")" 2>/dev/null || true
   [[ $ok == 1 ]] || { cat "$dir/log"; return 1; }

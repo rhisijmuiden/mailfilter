@@ -92,7 +92,7 @@ rm -f "$R/.dockerenv"
 echo mailfilter >"$R/etc/hostname"
 printf '127.0.0.1\tlocalhost\n::1\t\tlocalhost ip6-localhost ip6-loopback\nff02::1\t\tip6-allnodes\nff02::2\t\tip6-allrouters\n' >"$R/etc/hosts"
 : >"$R/etc/resolv.conf"
-rm -rf "${R:?}/tmp/"* "$R/run/"* 2>/dev/null || true
+rm -rf "${R:?}/tmp/"* "${R:?}/run/"* 2>/dev/null || true
 chmod 1777 "$R/tmp"
 TAR=$OUT/${NAME}_amd64.tar.zst
 tar --numeric-owner --xattrs -C "$R" -cf - . | zstd -q -T0 -19 -f -o "$TAR"
