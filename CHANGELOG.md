@@ -20,6 +20,8 @@
 ### Fixes
 - System mail for the server's own name (cron and service mail to `root@<hostname>`) is delivered locally again. Before, Postfix's virtual agent kept stopping with `bad string length 0 < 1: virtual_mailbox_base` and the mail stayed in the queue.
 - Rspamd 3.11 and newer no longer crash on the inbound throttling rule (`settings.lua: attempt to index local 'res'`): it no longer uses a `/0` network.
+- Audit log: archive searches show as "Searched the archive" again (the text was filed under the wrong key).
+- Faster dashboard live view, quarantine counter and mail trace lists on busy servers: the open-quarantine index is used again, a new index on the last activity of a message (migration 0025), and lists no longer fetch the Rspamd symbols they do not show.
 
 ### Network & web access
 - IPv4 and IPv6 listen address of the web interface (an address, all or none) and its port, under System › Network & web access, in the wizard and as `--web-listen-v4` / `--web-listen-v6`.

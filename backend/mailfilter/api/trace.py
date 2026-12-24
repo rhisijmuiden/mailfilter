@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy import Select, and_, cast, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import TEXT
+from sqlalchemy.orm import defer
 
 from ..deps import DB, CurrentUser, visible_domains
 from .. import spamreport
@@ -101,6 +102,12 @@ class StatsOut(BaseModel):
     quarantined_now: int
 
 
+# Lists never show the Rspamd symbols, which are by far the largest columns of a
+# message: leave them out of list queries (raiseload: a later access is a bug, not
+# a silent extra query per row).
+WITHOUT_SYMBOLS = (defer(TraceMessage.symbols, raiseload=True), defer(TraceMessage.symbol_options, raiseload=True))
+
+
 def scope(stmt: Select, user: User) -> Select:
     """Customers only see messages to their own domains, and messages from their
     own domains that do not go to another domain on this Mailfilter. Anyone can
@@ -190,7 +197,7 @@ def list_messages(
     offset: int = Query(0, ge=0, le=100_000),
 ) -> ListOut:
     since = datetime.now(timezone.utc) - timedelta(hours=hours)
-    stmt = select(TraceMessage).where(TraceMessage.first_seen >= since)
+    stmt = select(TraceMessage).options(*WITHOUT_SYMBOLS).where(TraceMessage.first_seen >= since)
     stmt = scope(search(stmt, q), user)
     if status_ == "problem":
         stmt = stmt.where(TraceMessage.status.in_(PROBLEM))
@@ -215,7 +222,7 @@ def stats(user: CurrentUser, db: DB, hours: int = Query(24, ge=1, le=24 * 90)) -
         inbound += n if direction == "inbound" else 0
         outbound += n if direction == "outbound" else 0
     held = scope(select(func.count()).select_from(TraceMessage).where(
-        and_(TraceMessage.status == "quarantined", TraceMessage.done.is_(False))), user)
+        and_(TraceMessage.status == "quarantined", ~TraceMessage.done)), user)
     return StatsOut(
         hours=hours, total=sum(by_status.values()), inbound=inbound, outbound=outbound,
         by_status=by_status, quarantined_now=db.execute(held).scalar_one(),
