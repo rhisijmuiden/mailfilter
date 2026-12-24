@@ -420,6 +420,12 @@ fi  # not in --setup
 if [[ $SETUP == 0 ]]; then
 step "Virus scanner (ClamAV)"
 run systemctl enable --now clamav-freshclam
+# Debian 13 also ships a one-shot freshclam timer; next to the freshclam daemon it only
+# fails on the daemon's log lock (a "failed" unit every day) and adds nothing.
+if systemctl list-unit-files clamav-freshclam-once.timer >/dev/null 2>&1; then
+  systemctl disable --now clamav-freshclam-once.timer >/dev/null 2>&1 || true
+  systemctl reset-failed clamav-freshclam-once.service >/dev/null 2>&1 || true
+fi
 if [[ $IMAGE == 1 ]]; then
   info "Virus definitions are downloaded at the first boot."
 elif [[ ! -s /var/lib/clamav/main.cvd && ! -s /var/lib/clamav/main.cld ]]; then

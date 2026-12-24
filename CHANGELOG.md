@@ -27,6 +27,7 @@
 - Unused code, translations and exports removed.
 
 ### Fixes
+- Debian 13's one-shot freshclam timer is switched off next to the freshclam daemon: it failed every day on the daemon's log lock and showed as a failed service.
 - System mail for the server's own name (cron and service mail to `root@<hostname>`) is delivered locally again. Before, Postfix's virtual agent kept stopping with `bad string length 0 < 1: virtual_mailbox_base` and the mail stayed in the queue.
 - Rspamd 3.11 and newer no longer crash on the inbound throttling rule (`settings.lua: attempt to index local 'res'`): it no longer uses a `/0` network.
 - Audit log: archive searches show as "Searched the archive" again (the text was filed under the wrong key).
