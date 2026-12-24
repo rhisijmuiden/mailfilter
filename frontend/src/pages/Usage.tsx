@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 // Usage per customer: the basis for invoices. Admins also manage who pays for
 // which domain (billing customers, resellers) and the prices here.
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -228,7 +229,7 @@ function HowCounted() {
   );
 }
 
-function lineLabel(t: (k: string, o?: Record<string, unknown>) => string, ln: Line) {
+function lineLabel(t: TFunction, ln: Line) {
   return ln.code === "discount" ? t("usage.line.discount", { pct: ln.quantity }) : t(`usage.line.${ln.code}`);
 }
 

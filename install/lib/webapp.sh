@@ -27,7 +27,9 @@ install_webapp() {
     info "Python packages for the web app"
     [[ -x $MF_VENV/bin/python ]] || run python3 -m venv "$MF_VENV"
     run "$MF_VENV/bin/pip" install --quiet --upgrade pip
-    run "$MF_VENV/bin/pip" install --quiet --upgrade "$MF_SRC/backend"
+    # eager: also upgrade dependencies that already satisfy the floors, so security
+    # fixes in FastAPI, Starlette, cryptography etc. reach existing servers too
+    run "$MF_VENV/bin/pip" install --quiet --upgrade --upgrade-strategy eager "$MF_SRC/backend"
     printf '%s\n' "$py_hash" >"$MF_VENV/.mailfilter-build"
   fi
   run "$MF_VENV/bin/mailfilter-admin" migrate

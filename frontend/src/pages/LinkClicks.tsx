@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 // Link protection: every click on a link in incoming mail, with what the check
 // at the click found. Admins can block a domain from here (also for mail that
 // was already delivered) and test a link. Customers see their own domains.
@@ -5,7 +6,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { Ban, ChevronLeft, ChevronRight, CircleCheck, ExternalLink, MousePointerClick, RefreshCw, Search, ShieldAlert, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { DataTable, type Column } from "../components/DataTable";
 import { PublicHttpsNotice } from "../components/PublicHttpsNotice";
 import { Card, ErrorText, PageHead, formatDate, useToast } from "../components/ui";
@@ -39,7 +40,7 @@ function useDebounced<T>(value: T, ms = 300): T {
   return v;
 }
 
-export function reasonText(t: (k: string, o?: Record<string, unknown>) => string, r: Reason): string {
+export function reasonText(t: TFunction, r: Reason): string {
   const p: Record<string, unknown> = { ...r.params };
   if (r.params.kind) p.kind = t(`links.kind.${r.params.kind}`, { defaultValue: r.params.kind });
   return t(`links.reason.${r.code}`, { ...p, defaultValue: r.code });

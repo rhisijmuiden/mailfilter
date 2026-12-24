@@ -2,7 +2,7 @@
 import { PowerOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import type { Me } from "../lib/auth";
 import { moduleOn, useModules, type ModuleKey } from "../lib/modules";
 import { Loading, PageHead } from "./ui";

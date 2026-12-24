@@ -5,7 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ArrowLeft, Check, ChevronDown, ChevronRight, Cloud, Copy, Info, ShieldCheck, Upload, X } from "lucide-react";
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 import { BarList, Legend, StackedColumns, type Series } from "../components/charts";
 import { Card, Drawer, ErrorText, Loading, PageHead, formatDate, useToast } from "../components/ui";
 import { ApiError, api, qs } from "../lib/api";

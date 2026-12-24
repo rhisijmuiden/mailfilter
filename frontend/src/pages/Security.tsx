@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { Card, ErrorText, Loading, PageHead, useToast } from "../components/ui";
 import { api } from "../lib/api";
 import type { Me } from "../lib/auth";

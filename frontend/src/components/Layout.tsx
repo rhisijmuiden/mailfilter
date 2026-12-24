@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Info, LogOut, Menu, Monitor, Moon, Search, Sun, UserRound } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router";
 import { setLanguage, type Lang } from "../i18n";
 import { api } from "../lib/api";
 import { moduleOn, useModules, type ModuleKey } from "../lib/modules";

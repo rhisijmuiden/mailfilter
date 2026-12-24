@@ -5,7 +5,7 @@ import { AtSign, CornerDownLeft, Info, Languages, LogOut, Mail, Monitor, Moon, S
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { api, qs } from "../lib/api";
 import type { NavItem } from "../nav";
 import { formatDate } from "./ui";

@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Cloud, Download, Info, Link2, Plus, RefreshCw, Search, Send, ShieldCheck, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router";
 import { DataTable, type Column } from "../components/DataTable";
 import GatewayError from "../components/GatewayError";
 import { ErrorText, Field, Loading, Modal, PageHead, formatDate, useToast } from "../components/ui";
@@ -269,7 +269,7 @@ function Check2({ ok, children }: { ok: boolean | null; children: ReactNode }) {
 
 function Ol({ prefix, count, vars }: { prefix: string; count: number; vars?: Record<string, string> }) {
   const { t } = useTranslation();
-  return <ol className="wiz-list">{Array.from({ length: count }, (_, i) => <li key={i}>{t(`${prefix}.${i + 1}`, vars)}</li>)}</ol>;
+  return <ol className="wiz-list">{Array.from({ length: count }, (_, i) => <li key={i}>{t(`${prefix}.${i + 1}`, vars ?? {})}</li>)}</ol>;
 }
 
 function Script({ domain, part }: { domain: string; part: "setup" | "lockdown" | "undo" }) {

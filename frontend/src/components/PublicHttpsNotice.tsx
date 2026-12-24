@@ -2,7 +2,7 @@
 // (MTA-STS, BIMI, link protection, links in report mails) while System > Web access says it is not.
 import { Globe } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { useMe } from "../lib/auth";
 import { useSystemInfo } from "./InfoModal";
 

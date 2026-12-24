@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Bug, Check, MailCheck, Paperclip, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router";
 import { DataTable, type Column } from "../components/DataTable";
 import { Card, Drawer, ErrorText, Loading, PageHead, formatDate, useToast } from "../components/ui";
 import { api, qs } from "../lib/api";
