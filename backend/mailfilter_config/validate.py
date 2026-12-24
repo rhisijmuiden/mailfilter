@@ -570,15 +570,14 @@ def _check_mailtraps(cfg: GatewayConfig, add, own_ips) -> None:
 
         # The login also names the mailbox directory, so every mailbox has one.
         t.login = (t.login or "").strip().lower() or f"trap-{t.slug}"
-        if True:
-            if not USERNAME_RE.fullmatch(t.login):
-                add(f"{f}.login", "account_invalid",
-                    f"'{t.login}' is not a valid login name (letters, digits and . _ - @, at most 100).",
-                    f"'{t.login}' is geen geldige inlognaam (letters, cijfers en . _ - @, maximaal 100).")
-            elif t.login in logins or t.login in accounts:
-                add(f"{f}.login", "account_duplicate", f"The login {t.login} is already in use.",
-                    f"De inlognaam {t.login} is al in gebruik.")
-            logins.add(t.login)
+        if not USERNAME_RE.fullmatch(t.login):
+            add(f"{f}.login", "account_invalid",
+                f"'{t.login}' is not a valid login name (letters, digits and . _ - @, at most 100).",
+                f"'{t.login}' is geen geldige inlognaam (letters, cijfers en . _ - @, maximaal 100).")
+        elif t.login in logins or t.login in accounts:
+            add(f"{f}.login", "account_duplicate", f"The login {t.login} is already in use.",
+                f"De inlognaam {t.login} is al in gebruik.")
+        logins.add(t.login)
         if (t.smtp_login or t.imap) and not HASH_RE.fullmatch(t.password_hash or ""):
             add(f"{f}.password_hash", "account_hash_invalid", "The password could not be stored.",
                 "Het wachtwoord kon niet worden opgeslagen.")

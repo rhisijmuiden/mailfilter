@@ -562,10 +562,3 @@ def apply_snapshot(db: Session, snap: dict[str, Any], *, joining: bool = False) 
         except OSError as e:
             raise ClusterError("apply_failed", f"allow/block lists: {e}") from None
     return "applied"
-
-
-def count_summary(snap: dict[str, Any]) -> dict[str, int]:
-    g = snap.get("gateway") or {}
-    return {"domains": len(g.get("domains", [])), "relay_networks": len(g.get("relay_networks", [])),
-            "users": len(snap.get("users", [])), "dkim_keys": len(snap.get("dkim") or [])}
-

@@ -71,11 +71,3 @@ AdminUser = Annotated[User, Depends(require_admin)]
 def visible_domains(user: User) -> list[str] | None:
     """None means "all domains" (admin); otherwise the customer's own domains."""
     return None if user.is_admin else user.domain_names
-
-
-def address_in_domains(address: str | None, domains: list[str] | None) -> bool:
-    if domains is None:
-        return True
-    if not address or "@" not in address:
-        return False
-    return address.rsplit("@", 1)[1].lower() in {d.lower() for d in domains}
