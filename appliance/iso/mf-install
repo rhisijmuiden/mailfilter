@@ -514,6 +514,7 @@ log "Mailfilter installer started (auto=$AUTO, firmware=$FIRMWARE)"
 # One line on the serial console as well (when there is one): shows over IPMI serial-over-LAN
 # that the installer is running, and tests wait for it. Never blocks on a missing port.
 if [[ $AUTO == 0 && -c /dev/ttyS0 ]]; then
+  # shellcheck disable=SC2016  # $1 expands in the inner sh
   timeout 2 sh -c 'printf "\r\nMailfilter installer started on the first console (firmware: %s)\r\n" "$1" >/dev/ttyS0' sh "$FIRMWARE" 2>/dev/null || true
 fi
 if [[ ! -s $PAYLOAD ]]; then
