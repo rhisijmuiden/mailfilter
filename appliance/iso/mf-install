@@ -368,9 +368,9 @@ install_system() {
   if grep -q -- '-percentage' <<<"$(unsquashfs -help 2>&1)"; then
     local pct
     unsquashfs -f -d "$TARGET" -percentage "$PAYLOAD" 2>>"$LOG" | while read -r pct; do
-      [[ $pct =~ ^[0-9]+$ ]] && gauge $((5 + pct * 60 / 100)) "$(t g_copy) ($pct%)"
+      # An if, not &&: a last line that is no number must not fail the loop (errexit).
+      if [[ $pct =~ ^[0-9]+$ ]]; then gauge $((5 + pct * 60 / 100)) "$(t g_copy) ($pct%)"; fi
     done
-    [[ ${PIPESTATUS[0]} == 0 ]]
   else
     unsquashfs -f -d "$TARGET" -no-progress "$PAYLOAD" >>"$LOG" 2>&1
   fi
@@ -498,7 +498,11 @@ failure() {
   tail_log=$(tail -n 6 "$LOG" 2>/dev/null | cut -c1-70)
   FAILED_STEP=$(cat "$STEP_FILE" 2>/dev/null || echo '?')
   log "FAILED at: $FAILED_STEP"
-  if [[ $AUTO == 1 ]]; then tail -n 60 "$LOG" >&2; return 1; fi
+  if [[ $AUTO == 1 ]]; then
+    tail -n 60 "$LOG" >&2
+    [[ -c /dev/ttyS0 ]] && tail -n 60 "$LOG" | sed 's/$/\r/' >/dev/ttyS0 2>/dev/null
+    return 1
+  fi
   c=$(wt --nocancel --menu "$(t failed "$FAILED_STEP\n\n$tail_log")" 22 $W 3 \
       again "$(t again)" shell "$(t shell)" reboot "$(t reboot)") || c=again
   case $c in
@@ -532,7 +536,8 @@ if [[ $AUTO == 1 ]]; then
   valid_tz "$TZ_SEL" || TZ_SEL=Etc/UTC
   for n in /sys/class/net/*; do n=${n##*/}; [[ $n != lo && -e /sys/class/net/$n/device ]] && { NIC=$n; break; }; done
   run_install; rc=$?
-  if [[ $rc != 0 ]]; then failure; exit 1; fi
+  # Unattended: stop after a failure instead of trying again in a loop.
+  if [[ $rc != 0 ]]; then failure; systemctl "$DONE" || true; exit 0; fi
   log "done, $DONE"
   echo "MAILFILTER-INSTALL-OK" >&2
   systemctl "$DONE" || true
