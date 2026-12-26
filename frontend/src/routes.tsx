@@ -9,7 +9,7 @@ const ApiAccess = lazy(() => import("./pages/ApiAccess"));
 const Archive = lazy(() => import("./pages/Archive"));
 const AuditLog = lazy(() => import("./pages/AuditLog"));
 const Backups = lazy(() => import("./pages/Backups"));
-const ScheduledTasks = lazy(() => import("./pages/ScheduledTasks"));
+const Updates = lazy(() => import("./pages/Updates"));
 const Branding = lazy(() => import("./pages/Branding"));
 const CloudMail = lazy(() => import("./pages/CloudMail"));
 const Cluster = lazy(() => import("./pages/Cluster"));
@@ -76,7 +76,8 @@ export const ROUTES: AppRoute[] = [
   { path: "/system/notifications", element: () => <Notifications />, adminOnly: true },
   { path: "/system/cluster", element: () => <Cluster />, adminOnly: true, module: "cluster" },
   { path: "/system/backups", element: () => <Backups />, adminOnly: true },
-  { path: "/system/tasks", element: () => <ScheduledTasks />, adminOnly: true },
+  { path: "/system/updates", element: () => <Updates />, adminOnly: true },
+  { path: "/system/tasks", element: () => <Updates />, adminOnly: true }, // old address of Scheduled tasks
   { path: "/audit", element: (me) => <AuditLog me={me} /> },
   { path: "/system/logs", element: () => <Logs />, adminOnly: true },
   { path: "/system/api", element: (me) => <ApiAccess me={me} />, module: "api" },

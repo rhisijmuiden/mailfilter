@@ -66,7 +66,7 @@ The password is a **random one-time password**, different on every server, so th
 
 | | |
 | --- | --- |
-| Updates | Info › Check for updates › Update now, like any Mailfilter. The operating system updates through the scheduled tasks (System › Scheduled tasks). |
+| Updates | Info › Check for updates › Update now, like any Mailfilter. The operating system updates on **System › Updates** (also scheduled, or *Update everything* in one go). |
 | Disk layout | GPT: a BIOS boot partition, a 512 MB EFI partition and the rest ext4 for the system, plus a swap file (as large as the memory, at most 4 GB). The disk starts on BIOS and UEFI, so it can move to other hardware. |
 | Network later | `/etc/network/interfaces`, then `systemctl restart networking`. |
 | Drivers | Debian's kernel with free firmware plus Broadcom (bnx2, bnx2x) and Realtek network firmware and CPU microcode. |

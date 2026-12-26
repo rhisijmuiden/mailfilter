@@ -66,7 +66,7 @@ Het wachtwoord is een **willekeurig eenmalig wachtwoord**, op elke server anders
 
 | | |
 | --- | --- |
-| Updates | Info › Controleren op updates › Nu updaten, zoals elke Mailfilter. Het besturingssysteem werkt bij via de geplande taken (Systeem › Geplande taken). |
+| Updates | Info › Controleren op updates › Nu updaten, zoals elke Mailfilter. Het besturingssysteem werk je bij op **Systeem › Updates** (ook gepland, of *Alles bijwerken* in één keer). |
 | Schijfindeling | GPT: een BIOS-bootpartitie, een EFI-partitie van 512 MB en de rest ext4 voor het systeem, plus een swapbestand (zo groot als het geheugen, hooguit 4 GB). De schijf start op BIOS en UEFI, dus kan naar andere hardware verhuizen. |
 | Netwerk later | `/etc/network/interfaces`, daarna `systemctl restart networking`. |
 | Drivers | De Debian-kernel met vrije firmware plus Broadcom- (bnx2, bnx2x) en Realtek-netwerkfirmware en CPU-microcode. |

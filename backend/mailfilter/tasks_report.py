@@ -29,6 +29,7 @@ REPORTED_KEY = "tasks.reported"  # {"jobs": {job_id: "ok" | "skipped" | error co
 KEEP = 200
 
 NAMES = {
+    "full_update": {"en": "Update everything (Mailfilter and system)", "nl": "Alles bijwerken (Mailfilter en systeem)"},
     "app_update": {"en": "Application update", "nl": "Applicatie-update"},
     "os_update": {"en": "System package updates (apt upgrade)", "nl": "Systeempakketten bijwerken (apt upgrade)"},
     "os_dist_upgrade": {"en": "Full system upgrade (apt dist-upgrade)", "nl": "Volledige systeemupgrade (apt dist-upgrade)"},

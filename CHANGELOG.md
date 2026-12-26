@@ -8,6 +8,10 @@
 - After the restart the console shows the setup wizard address with **admin** and a random one-time password, like a bare-Debian install. The Proxmox template keeps **admin** / **Mailfilter** with the wizard limited to private networks.
 - Published on every change: `releases/download/iso-test/mailfilter-test_amd64.iso` (test) and `releases/latest/download/mailfilter-production_amd64.iso` (production), tested in QEMU on BIOS and UEFI first.
 
+### Updates
+- System › Scheduled tasks is now **System › Updates**: one page that shows what is available for Mailfilter (new changes on the channel) and the operating system (package updates, security updates first, what only a full upgrade installs, restart needed), installs it right away, and schedules it.
+- New task **Update everything**: Mailfilter first, then the system packages (upgrade or dist-upgrade), in one run with one status mail. Button *Update everything now* at the top of the page.
+
 ### Mail queue
 - New page Mail flow › **Mail queue**: everything Postfix still has to deliver (delayed, being delivered, incoming) with the reason it waits, filters per domain, sender and recipient, and a search.
 - Bulk actions with a confirmation: **Delete all delayed** in one go, delete or retry the selected messages or everything that matches the filter, and **Retry all now**. The quarantine is never touched from here. Every action is in the audit log.
