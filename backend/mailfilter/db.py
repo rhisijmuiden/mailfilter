@@ -29,7 +29,9 @@ def get_engine() -> Engine:
     url = get_settings().database_url
     # A database created on a server without a UTF-8 locale has encoding SQL_ASCII; psycopg then
     # returns bytes and SQLAlchemy fails on the first connect. Asking for UTF-8 works on both.
-    args = {"client_encoding": "utf8"} if url.startswith("postgresql") else {}
+    # JIT compiling costs 100-150 ms per query on the dashboard's aggregates and wins nothing on
+    # this app's queries (thousands to a few hundred thousand narrow rows), so it is off.
+    args = {"client_encoding": "utf8", "options": "-c jit=off"} if url.startswith("postgresql") else {}
     return create_engine(url, pool_pre_ping=True, future=True, connect_args=args)
 
 
