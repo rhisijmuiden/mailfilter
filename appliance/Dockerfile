@@ -4,11 +4,18 @@
 # (install.sh --image), generalises it and exports the file system as .tar.zst.
 FROM debian:trixie
 
+# The installer ISO (build.sh --flavor iso) adds a kernel, firmware and guest agents.
+ARG EXTRA_PACKAGES=""
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
-RUN apt-get update \
+# hadolint ignore=DL3008
+RUN if [ -n "$EXTRA_PACKAGES" ]; then \
+      sed -i 's/^Components: main$/Components: main non-free-firmware/' /etc/apt/sources.list.d/debian.sources; \
+    fi \
+ && apt-get update \
  && apt-get install -y --no-install-recommends \
       systemd systemd-sysv dbus libpam-systemd ifupdown iproute2 iputils-ping \
       openssh-server ca-certificates curl less nano procps logrotate cron locales tzdata git \
+ && if [ -n "$EXTRA_PACKAGES" ]; then apt-get install -y --no-install-recommends $EXTRA_PACKAGES; fi \
  && (apt-get install -y --no-install-recommends isc-dhcp-client || apt-get install -y --no-install-recommends dhcpcd-base) \
  && sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/; s/^# *nl_NL.UTF-8/nl_NL.UTF-8/' /etc/locale.gen && locale-gen \
  && echo 'LANG=C.UTF-8' >/etc/default/locale \

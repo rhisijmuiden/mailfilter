@@ -3,9 +3,9 @@
 # Removes everything that must be unique per server, so every container made from the
 # template gets its own keys and passwords at its first boot (appliance/firstboot.sh).
 #
-#   appliance/generalize.sh BRANCH COMMIT
+#   appliance/generalize.sh BRANCH COMMIT [lxc|iso]
 set -Eeuo pipefail
-BRANCH=${1:?branch}; COMMIT=${2:?commit}
+BRANCH=${1:?branch}; COMMIT=${2:?commit}; FLAVOR=${3:-lxc}
 MF_SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 ETC=/etc/mailfilter
 
@@ -28,6 +28,20 @@ rm -f /var/lib/crowdsec/data/crowdsec.db
 : >/etc/machine-id
 rm -f /var/lib/dbus/machine-id
 
+if [[ $FLAVOR == iso ]]; then
+  # The ISO's installer puts the boot loader for this machine's firmware (BIOS or UEFI) in
+  # place without internet: both sets of packages travel along in the image.
+  echo "Boot loader packages for the installer"
+  apt-get update -qq
+  ISO_DEBS=/var/cache/mailfilter-iso
+  rm -rf "$ISO_DEBS"; install -d "$ISO_DEBS/bios" "$ISO_DEBS/efi"
+  apt-get clean
+  apt-get install -y -qq --download-only --no-install-recommends grub-pc >/dev/null
+  mv /var/cache/apt/archives/*.deb "$ISO_DEBS/bios/"
+  apt-get install -y -qq --download-only --no-install-recommends grub-efi-amd64 grub-efi-amd64-signed shim-signed >/dev/null
+  mv /var/cache/apt/archives/*.deb "$ISO_DEBS/efi/"
+fi
+
 echo "State, logs and caches"
 rm -rf /var/lib/mailfilterctl/* /var/backups/mailfilter/* /var/lib/mailfilter/pmg-import/*
 rm -rf "$MF_SRC/frontend/node_modules" /root/.npm /root/.cache /root/.bash_history
@@ -48,7 +62,12 @@ install -d /etc/systemd/system/ssh.service.d
 printf '[Service]\n# Proxmox normally makes host keys when it creates the container; this is the fallback.\nExecStartPre=-/usr/bin/ssh-keygen -A\n' \
   >/etc/systemd/system/ssh.service.d/mailfilter-hostkeys.conf
 systemctl enable mailfilter-firstboot.service
-printf 'branch=%s\ncommit=%s\nbuilt=%s\n' "$BRANCH" "$COMMIT" "$(date -Is)" >"$ETC/appliance"
+# flavor: lxc (Proxmox template) or iso (installer ISO). wizard: who may open the setup
+# wizard on port 8080. The template starts with the known login admin / Mailfilter, so only
+# private networks; the ISO starts with a random one-time password on the console, so
+# everyone, like a bare Debian install (install/lib/web.sh, mailfilterctl firewall).
+if [[ $FLAVOR == iso ]]; then wizard=open; else wizard=private; fi
+printf 'flavor=%s\nwizard=%s\nbranch=%s\ncommit=%s\nbuilt=%s\n' "$FLAVOR" "$wizard" "$BRANCH" "$COMMIT" "$(date -Is)" >"$ETC/appliance"
 touch "$ETC/appliance-firstboot-pending"
 bash "$MF_SRC/appliance/issue.sh"
 echo "Generalised."

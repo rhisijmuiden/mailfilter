@@ -65,6 +65,10 @@ def test_web_follows_web_access(fw):
     assert k["setup_wizard"]["effective"] == {"mode": "custom", "sources": firewall.WIZARD_PRIVATE_NETS}
     nft = firewall.render(firewall.validate({}), firewall.context())
     assert "8080" in nft and "10.0.0.0/8" in nft and "fc00::/7" in nft
+    # Installer ISO (random one-time password): the wizard is open like on a bare install
+    (fw / "appliance").write_text("flavor=iso\nwizard=open\nbranch=test\n")
+    k = keys()
+    assert k["web"]["ports"] == ["80/tcp", "8443/tcp", "8080/tcp"] and "setup_wizard" not in k
     (fw / "setup-wizard-pending").unlink()
     assert "setup_wizard" not in keys()
 

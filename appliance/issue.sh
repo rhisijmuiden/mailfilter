@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The text on the console of a Mailfilter container (before login, /etc/issue, and after
+# The text on the console of a Mailfilter container or ISO-installed server (before login, /etc/issue, and after
 # login, /etc/motd): where the web interface is and, while the setup wizard is open,
 # its address (port 8080) with the first login.
 #
@@ -26,7 +26,9 @@ sv() { sed -n "s/^$1=//p" "$ETC/mailfilter.env" 2>/dev/null | tail -1; }
       echo "  Setup (open in your browser):"
       [[ -n $v4 ]] && echo "    http://$v4:8080/"
       [[ -n $v6 ]] && echo "    http://[$v6]:8080/"
-      echo "  (only from private networks: 10/8, 172.16/12, 192.168/16, fc00::/7)"
+      if [[ $(sed -n 's/^wizard=//p' "$ETC/appliance" 2>/dev/null | tail -1) != open ]]; then
+        echo "  (only from private networks: 10/8, 172.16/12, 192.168/16, fc00::/7)"
+      fi
     fi
     if [[ ! -f $ETC/setup-install-pending ]]; then
       port=$(sv MF_WEB_PORT); mode=$(sv MF_WEB_MODE); url=$(sv MF_WEB_URL)

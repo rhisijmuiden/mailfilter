@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Build the Proxmox LXC template (CT template) of Mailfilter.
 #
-#   sudo appliance/build.sh [--branch main|test] [--out DIR]
+#   sudo appliance/build.sh [--branch main|test] [--out DIR] [--flavor lxc|iso]
 #
-# Needs Docker and about 10 GB of free disk. Starts a Debian 13 container with
+# --flavor iso makes the file system of the installer ISO instead (appliance/iso/build.sh):
+# the same install plus a kernel, firmware and boot loader packages, packed as
+# mailfilter-<channel>-rootfs.squashfs. Needs Docker and about 10 GB of free disk. Starts a Debian 13 container with
 # systemd, runs the normal installer in it (install.sh --image), removes
 # everything that must be unique per server (appliance/generalize.sh) and packs
 # the file system as mailfilter-<production|test>_amd64.tar.zst. In Proxmox it
@@ -13,20 +15,26 @@ set -Eeuo pipefail
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 # Run as root on a checkout owned by another user (CI): let git read it.
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'
-BRANCH=""; OUT=$SRC/appliance/out; KEEP=0
+BRANCH=""; OUT=$SRC/appliance/out; KEEP=0; FLAVOR=lxc
 REPO_URL=${MF_REPO_URL:-https://github.com/rhisijmuiden/mailfilter.git}
 while [[ $# -gt 0 ]]; do
   case $1 in
     --branch) BRANCH=$2; shift 2 ;;
     --out) OUT=$2; shift 2 ;;
+    --flavor) FLAVOR=$2; shift 2 ;;
     --keep) KEEP=1; shift ;;   # keep the build container for debugging
-    -h|--help) sed -n '2,10p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,13p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done
 [[ $EUID -eq 0 ]] || { echo "Run as root (sudo): unpacking the file system keeps its owners" >&2; exit 1; }
 command -v docker >/dev/null || { echo "Docker is needed" >&2; exit 1; }
-command -v zstd >/dev/null || { echo "zstd is needed" >&2; exit 1; }
+[[ $FLAVOR == lxc || $FLAVOR == iso ]] || { echo "--flavor is lxc or iso, not '$FLAVOR'" >&2; exit 1; }
+if [[ $FLAVOR == lxc ]]; then
+  command -v zstd >/dev/null || { echo "zstd is needed" >&2; exit 1; }
+else
+  command -v mksquashfs >/dev/null || { echo "mksquashfs (squashfs-tools) is needed" >&2; exit 1; }
+fi
 
 [[ -n $BRANCH ]] || BRANCH=$(git -C "$SRC" rev-parse --abbrev-ref HEAD)
 [[ $BRANCH == main || $BRANCH == test ]] || { echo "The template follows main or test, not '$BRANCH' (use --branch)" >&2; exit 1; }
@@ -60,8 +68,17 @@ for ref in $(git -C "$WORK/mailfilter" for-each-ref --format='%(refname)' refs/r
   case $ref in "refs/remotes/origin/$BRANCH"|"refs/heads/$BRANCH") ;; *) git -C "$WORK/mailfilter" update-ref -d "$ref" ;; esac
 done
 
-say "Base system (Debian 13)"
-docker build --pull -q -t "$IMG" -f "$SRC/appliance/Dockerfile" "$WORK"
+# A real or virtual machine also needs a kernel, firmware, time sync and its guest agents;
+# the boot loader is chosen per machine (BIOS or UEFI) by the ISO's installer.
+ISO_PACKAGES="linux-image-amd64 initramfs-tools systemd-timesyncd firmware-linux-free firmware-bnx2 \
+firmware-bnx2x firmware-realtek intel-microcode amd64-microcode qemu-guest-agent open-vm-tools \
+e2fsprogs dosfstools efibootmgr console-setup kbd"
+say "Base system (Debian 13, $FLAVOR)"
+if [[ $FLAVOR == iso ]]; then
+  docker build --pull -q -t "$IMG" --build-arg EXTRA_PACKAGES="$ISO_PACKAGES" -f "$SRC/appliance/Dockerfile" "$WORK"
+else
+  docker build --pull -q -t "$IMG" -f "$SRC/appliance/Dockerfile" "$WORK"
+fi
 
 say "Booting it with systemd"
 docker run -d --name "$CT" --hostname mailfilter --privileged --cgroupns=private \
@@ -80,7 +97,7 @@ if ! docker exec -e TERM=dumb "$CT" bash /opt/mailfilter/install/install.sh --im
 fi
 
 say "Removing everything that must differ per server"
-docker exec "$CT" bash /opt/mailfilter/appliance/generalize.sh "$BRANCH" "$COMMIT"
+docker exec "$CT" bash /opt/mailfilter/appliance/generalize.sh "$BRANCH" "$COMMIT" "$FLAVOR"
 docker stop -t 60 "$CT" >/dev/null
 
 say "Packing the file system"
@@ -94,6 +111,13 @@ printf '127.0.0.1\tlocalhost\n::1\t\tlocalhost ip6-localhost ip6-loopback\nff02:
 : >"$R/etc/resolv.conf"
 rm -rf "${R:?}/tmp/"* "${R:?}/run/"* 2>/dev/null || true
 chmod 1777 "$R/tmp"
+if [[ $FLAVOR == iso ]]; then
+  OUTFS=$OUT/${NAME}-rootfs.squashfs
+  rm -f "$OUTFS"
+  mksquashfs "$R" "$OUTFS" -comp zstd -Xcompression-level 19 -b 1M -noappend -quiet -xattrs
+  say "Done: $OUTFS ($(du -h "$OUTFS" | cut -f1))"
+  exit 0
+fi
 TAR=$OUT/${NAME}_amd64.tar.zst
 tar --numeric-owner --xattrs -C "$R" -cf - . | zstd -q -T0 -19 -f -o "$TAR"
 (cd "$OUT" && sha256sum "$(basename "$TAR")" >"$(basename "$TAR").sha256")

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# First start of a container made from the Mailfilter Proxmox template.
-# Run once by mailfilter-firstboot.service. Asks nothing and needs no internet: it makes
-# this server's own passwords and keys, the first login (admin / Mailfilter) and opens
-# the setup wizard on http://<address>:8080/. The wizard installs the mail services,
+# First start of a container made from the Mailfilter Proxmox template, or of a server
+# installed from the Mailfilter ISO. Run once by mailfilter-firstboot.service. Asks nothing
+# and needs no internet: it makes this server's own passwords and keys, the first login
+# (template: admin / Mailfilter; ISO: admin with a random one-time password, shown on the
+# console) and opens the setup wizard on http://<address>:8080/. The wizard installs the mail services,
 # with live progress, once the admin has chosen how this server works.
 #
 # Failed? Look in /var/log/mailfilter-install.log and run: systemctl restart mailfilter-firstboot
@@ -35,7 +36,15 @@ fi
 
 ssh-keygen -A >/dev/null 2>&1 || true
 
-if printf 'Mailfilter\n' | bash "$MF_SRC/install/install.sh" --setup --admin-login admin --admin-password-stdin; then
+# The ISO (flavor=iso in /etc/mailfilter/appliance) gets a random one-time password, like a
+# bare Debian install: such a server often sits directly on the internet.
+flavor=$(sed -n 's/^flavor=//p' "$ETC/appliance" 2>/dev/null | tail -1)
+if [[ $flavor == iso ]]; then
+  setup() { bash "$MF_SRC/install/install.sh" --setup --admin-login admin; }
+else
+  setup() { printf 'Mailfilter\n' | bash "$MF_SRC/install/install.sh" --setup --admin-login admin --admin-password-stdin; }
+fi
+if setup; then
   rm -f "$ETC/appliance-firstboot-pending"
   issue
   echo "Mailfilter is ready for the setup wizard."

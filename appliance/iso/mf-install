@@ -1,0 +1,553 @@
+#!/usr/bin/env bash
+# Installer of the Mailfilter ISO. Runs on the first console of the ISO's live system
+# (mf-installer.service) and puts the prepared Mailfilter system (Debian 13 with Mailfilter
+# already installed, appliance/build.sh --flavor iso) on a disk of this machine. No internet
+# needed. After the restart the first boot makes this server's own keys and a one-time
+# password, and the console shows the address of the setup wizard (http://<address>:8080/).
+#
+# Asks: language, disk, network (IPv4 and IPv6), time zone and the root password.
+#
+# Unattended (tests, mass roll-outs), on the kernel command line:
+#   mf.auto=1 mf.disk=/dev/vda [mf.lang=en|nl] [mf.tz=Europe/Amsterdam]
+#   [mf.rootpw=PASSWORD] [mf.done=reboot|poweroff|halt]
+# Without mf.rootpw the root password stays locked (log in through the setup wizard;
+# the console and SSH need a password set with `passwd` later).
+set -Euo pipefail
+
+MEDIUM=${MF_MEDIUM:-/run/live/medium}
+PAYLOAD=$MEDIUM/mailfilter/rootfs.squashfs
+TARGET=/target
+LOG=/var/log/mf-install.log
+BACKTITLE="Mailfilter installer  ·  $(cat "$MEDIUM/mailfilter/version" 2>/dev/null || echo '?')"
+MIN_DISK_GB=10; REC_DISK_GB=32; REC_RAM_GB=4
+
+# ---------------------------------------------------------------------------- options
+AUTO=0; DISK=""; LANG_UI=en; TZ_SEL=Europe/Amsterdam; ROOTPW=""; DONE=reboot
+read -r -a CMDLINE </proc/cmdline
+for arg in "${CMDLINE[@]}"; do
+  case $arg in
+    mf.auto=1) AUTO=1 ;;
+    mf.disk=*) DISK=${arg#mf.disk=} ;;
+    mf.lang=nl) LANG_UI='nl' ;;
+    mf.tz=*) TZ_SEL=${arg#mf.tz=} ;;
+    mf.rootpw=*) ROOTPW=${arg#mf.rootpw=} ;;
+    mf.done=reboot|mf.done=poweroff|mf.done=halt) DONE=${arg#mf.done=} ;;
+  esac
+done
+
+# ---------------------------------------------------------------------------- texts
+declare -A EN NL
+EN=(
+  [welcome]="Welcome. This installs Debian 13 with Mailfilter on this machine.\n\nEverything is on this medium: no internet is needed during the installation. After the restart the console shows the address of the setup wizard and a one-time password.\n\nThe disk you choose is erased completely."
+  [lowram]="This machine has %s GB of memory. Mailfilter needs at least %s GB (the virus scanner alone uses about 1.5 GB). Continue anyway?"
+  [nodisk]="No disk of at least %s GB found. Add a disk and start the installer again."
+  [disk]="Install on which disk? It is erased completely."
+  [small]="This disk is smaller than the recommended %s GB (mail queues, quarantine, archive and backups grow). Use it anyway?"
+  [erase]="ALL DATA on\n\n  %s\n\nwill be erased. This cannot be undone.\n\nErase this disk and install Mailfilter?"
+  [nic]="Which network card connects this server?"
+  [v4]="IPv4 address of %s"
+  [v4dhcp]="Automatic (DHCP)"
+  [v4static]="Fixed address"
+  [v4addr]="IPv4 address with prefix length, e.g. 192.0.2.10/24"
+  [v4gw]="IPv4 gateway (router), e.g. 192.0.2.1"
+  [dns]="DNS servers, separated by spaces. Mailfilter uses its own resolver once it runs; these are for the first start."
+  [v6]="IPv6 on %s. A mail server on the internet needs IPv6 (and a matching PTR record)."
+  [v6auto]="Automatic (router advertisements / SLAAC)"
+  [v6static]="Fixed address"
+  [v6none]="No IPv6 (not recommended)"
+  [v6addr]="IPv6 address with prefix length, e.g. 2001:db8::25/64"
+  [v6gw]="IPv6 gateway, e.g. 2001:db8::1 or fe80::1"
+  [bad]="That is not valid: %s"
+  [tz]="Time zone (Area/City), e.g. Europe/Amsterdam"
+  [pw1]="Password for root (console and SSH). At least 10 characters.\n\nThe web interface gets its own login: the setup wizard asks for it."
+  [pw2]="The same password again"
+  [pwshort]="The password is shorter than 10 characters."
+  [pwdiff]="The passwords are not the same."
+  [sshpw]="May root log in over SSH with this password?\n\nNo is safer: then root logs in on the console, or over SSH with a key you add later (/root/.ssh/authorized_keys)."
+  [summary]="Ready to install:\n\n  Disk:      %s\n  Network:   %s\n  IPv4:      %s\n  IPv6:      %s\n  Time zone: %s\n  Boot:      %s\n\nStart the installation?"
+  [g_part]="Partitioning the disk"
+  [g_copy]="Copying Mailfilter to the disk"
+  [g_conf]="Network, time zone and password"
+  [g_boot]="Installing the boot loader"
+  [g_initrd]="Preparing the first start"
+  [g_done]="Finishing"
+  [failed]="The installation failed:\n\n%s\n\nThe full log is in /var/log/mf-install.log (Alt+F2 opens a console, log in as root without a password)."
+  [again]="Try again"
+  [shell]="Open a shell"
+  [reboot]="Restart"
+  [ok]="Mailfilter is installed.\n\nRemove the installation medium and press Enter to restart.\n\nAfter the restart the console shows the address of the setup wizard (http://<address>:8080/) with the user name admin and a one-time password."
+  [title]="Mailfilter installer"
+  [cancel]="Stop the installation and restart the machine?"
+)
+NL=(
+  [welcome]="Welkom. Dit installeert Debian 13 met Mailfilter op deze machine.\n\nAlles staat op dit medium: tijdens de installatie is geen internet nodig. Na de herstart staat op de console het adres van de installatiewizard met een eenmalig wachtwoord.\n\nDe schijf die je kiest wordt helemaal gewist."
+  [lowram]="Deze machine heeft %s GB geheugen. Mailfilter heeft minstens %s GB nodig (de virusscanner gebruikt alleen al zo'n 1,5 GB). Toch doorgaan?"
+  [nodisk]="Geen schijf van minstens %s GB gevonden. Voeg een schijf toe en start de installer opnieuw."
+  [disk]="Op welke schijf installeren? Die wordt helemaal gewist."
+  [small]="Deze schijf is kleiner dan de aangeraden %s GB (wachtrijen, quarantaine, archief en backups groeien). Toch gebruiken?"
+  [erase]="ALLE GEGEVENS op\n\n  %s\n\nworden gewist. Dit is niet terug te draaien.\n\nDeze schijf wissen en Mailfilter installeren?"
+  [nic]="Met welke netwerkkaart is deze server aangesloten?"
+  [v4]="IPv4-adres van %s"
+  [v4dhcp]="Automatisch (DHCP)"
+  [v4static]="Vast adres"
+  [v4addr]="IPv4-adres met prefixlengte, bijv. 192.0.2.10/24"
+  [v4gw]="IPv4-gateway (router), bijv. 192.0.2.1"
+  [dns]="DNS-servers, gescheiden door spaties. Mailfilter gebruikt zijn eigen resolver zodra hij draait; deze zijn voor de eerste start."
+  [v6]="IPv6 op %s. Een mailserver op internet heeft IPv6 nodig (met een passend PTR-record)."
+  [v6auto]="Automatisch (router advertisements / SLAAC)"
+  [v6static]="Vast adres"
+  [v6none]="Geen IPv6 (niet aangeraden)"
+  [v6addr]="IPv6-adres met prefixlengte, bijv. 2001:db8::25/64"
+  [v6gw]="IPv6-gateway, bijv. 2001:db8::1 of fe80::1"
+  [bad]="Dat is niet geldig: %s"
+  [tz]="Tijdzone (Gebied/Stad), bijv. Europe/Amsterdam"
+  [pw1]="Wachtwoord voor root (console en SSH). Minstens 10 tekens.\n\nDe webinterface krijgt een eigen login: daar vraagt de installatiewizard om."
+  [pw2]="Nogmaals hetzelfde wachtwoord"
+  [pwshort]="Het wachtwoord is korter dan 10 tekens."
+  [pwdiff]="De wachtwoorden zijn niet gelijk."
+  [sshpw]="Mag root met dit wachtwoord inloggen via SSH?\n\nNee is veiliger: dan logt root in op de console, of via SSH met een sleutel die je later toevoegt (/root/.ssh/authorized_keys)."
+  [summary]="Klaar om te installeren:\n\n  Schijf:    %s\n  Netwerk:   %s\n  IPv4:      %s\n  IPv6:      %s\n  Tijdzone:  %s\n  Opstarten: %s\n\nDe installatie starten?"
+  [g_part]="Schijf indelen"
+  [g_copy]="Mailfilter naar de schijf kopiëren"
+  [g_conf]="Netwerk, tijdzone en wachtwoord"
+  [g_boot]="Bootloader installeren"
+  [g_initrd]="Eerste start voorbereiden"
+  [g_done]="Afronden"
+  [failed]="De installatie is mislukt:\n\n%s\n\nHet volledige log staat in /var/log/mf-install.log (Alt+F2 opent een console, log in als root zonder wachtwoord)."
+  [again]="Opnieuw proberen"
+  [shell]="Shell openen"
+  [reboot]="Herstarten"
+  [ok]="Mailfilter is geïnstalleerd.\n\nHaal het installatiemedium eruit en druk op Enter om te herstarten.\n\nNa de herstart staat op de console het adres van de installatiewizard (http://<adres>:8080/) met gebruikersnaam admin en een eenmalig wachtwoord."
+  [title]="Mailfilter-installer"
+  [cancel]="De installatie stoppen en de machine herstarten?"
+)
+# t KEY [ARGS...]: the text in the chosen language, printf-style.
+t() {
+  local k=$1; shift
+  local s
+  if [[ $LANG_UI == nl ]]; then s=${NL[$k]}; else s=${EN[$k]}; fi
+  # shellcheck disable=SC2059
+  printf "$s" "$@"
+}
+
+# log: to the log file; unattended also to the serial console, where tests watch it.
+log() {
+  printf '%s %s\n' "$(date +%T)" "$*" >>"$LOG"
+  if [[ $AUTO == 1 ]]; then
+    printf '[mf-install] %s\n' "$*" >&2
+    [[ -c /dev/ttyS0 ]] && printf '[mf-install] %s\r\n' "$*" >/dev/ttyS0 2>/dev/null
+  fi
+  return 0
+}
+
+# ---------------------------------------------------------------------------- dialogs
+W=74
+wt() { whiptail --backtitle "$BACKTITLE" --title "$(t title)" "$@" 3>&1 1>&2 2>&3; }
+msg() { wt --msgbox "$1" 16 $W; }
+ask() { wt --yesno "$@" 16 $W; }
+# input PROMPT DEFAULT: echo the answer; returns 1 on Cancel.
+input() { wt --inputbox "$1" 12 $W "${2:-}"; }
+# cancel_or_back: Cancel in a dialog offers to stop.
+stop_or_continue() {
+  if ask "$(t cancel)" --defaultno; then log "stopped by the user"; reboot; exit 0; fi
+}
+
+# ---------------------------------------------------------------------------- checks
+valid_v4() {
+  local ip=${1%/*} p=${1#*/} o
+  [[ $1 == */* ]] || p=32
+  [[ $p =~ ^[0-9]+$ && $p -ge 1 && $p -le 32 ]] || return 1
+  [[ $ip =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || return 1
+  for o in "${BASH_REMATCH[@]:1}"; do (( 10#$o <= 255 )) || return 1; done
+}
+valid_v6() {
+  local ip=${1%/*} p=${1#*/} groups
+  [[ $1 == */* ]] || p=128
+  [[ $p =~ ^[0-9]+$ && $p -ge 1 && $p -le 128 ]] || return 1
+  [[ $ip =~ ^[0-9A-Fa-f:]{2,39}$ && $ip == *:* && $ip != *:::* ]] || return 1
+  groups=$(tr -cd ':' <<<"$ip"); (( ${#groups} <= 7 )) || return 1
+  [[ $ip == *::* ]] || (( ${#groups} == 7 ))
+}
+valid_tz() { [[ $1 =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ && -f /usr/share/zoneinfo/$1 ]]; }
+
+# disk_of_medium: the disk the installer itself booted from (never offered).
+disk_of_medium() {
+  local src
+  src=$(findmnt -no SOURCE "$MEDIUM" 2>/dev/null || true)
+  [[ -n $src ]] || return 0
+  lsblk -no PKNAME "$src" 2>/dev/null | head -1 | sed 's|^|/dev/|;s|^/dev/$||'
+  echo "$src"
+}
+
+# disks: "NAME SIZE_BYTES TRANSPORT MODEL" of every writable disk of at least MIN_DISK_GB.
+disks() {
+  local skip line NAME SIZE TRAN MODEL TYPE RO
+  skip=$(disk_of_medium | tr '\n' ' ')
+  while read -r line; do
+    NAME=""; SIZE=0; TRAN=""; MODEL=""; TYPE=""; RO=1
+    [[ $line =~ NAME=\"([^\"]*)\" ]] && NAME=${BASH_REMATCH[1]}
+    [[ $line =~ SIZE=\"([0-9]*)\" ]] && SIZE=${BASH_REMATCH[1]:-0}
+    [[ $line =~ TRAN=\"([^\"]*)\" ]] && TRAN=${BASH_REMATCH[1]}
+    [[ $line =~ MODEL=\"([^\"]*)\" ]] && MODEL=${BASH_REMATCH[1]}
+    [[ $line =~ TYPE=\"([^\"]*)\" ]] && TYPE=${BASH_REMATCH[1]}
+    [[ $line =~ RO=\"([^\"]*)\" ]] && RO=${BASH_REMATCH[1]}
+    [[ $TYPE == disk && $RO == 0 && -n $NAME ]] || continue
+    [[ " $skip " == *" $NAME "* ]] && continue
+    (( SIZE >= MIN_DISK_GB * 1000000000 )) || continue
+    MODEL=${MODEL// /_}
+    printf '%s %s %s %s\n' "$NAME" "$SIZE" "${TRAN:-disk}" "${MODEL:--}"
+  done < <(lsblk -dbnpPo NAME,SIZE,TRAN,MODEL,TYPE,RO 2>/dev/null)
+}
+
+gb() { echo $(( $1 / 1000000000 )); }
+
+# part DISK N: the device of partition N (sda3, nvme0n1p3, mmcblk0p3).
+part() { if [[ $1 =~ [0-9]$ ]]; then echo "${1}p$2"; else echo "$1$2"; fi; }
+
+# ---------------------------------------------------------------------------- questions
+NIC=""; V4MODE=dhcp; V4ADDR=""; V4GW=""; DNS="9.9.9.9 149.112.112.112"; V6MODE=auto; V6ADDR=""; V6GW=""; SSHPW=0
+FIRMWARE=bios; [[ -d /sys/firmware/efi ]] && FIRMWARE=uefi
+
+ask_language() {
+  local c
+  c=$(whiptail --backtitle "$BACKTITLE" --title "Mailfilter" --nocancel --menu "Language / Taal" 12 50 2 \
+      en "English" nl "Nederlands" 3>&1 1>&2 2>&3) || c=en
+  LANG_UI=$c
+}
+
+ask_disk() {
+  local list=() name size tran model n=0 choice
+  while read -r name size tran model; do
+    list+=("$name" "$(gb "$size") GB  $tran  $model"); n=$((n + 1))
+  done < <(disks)
+  if (( n == 0 )); then msg "$(t nodisk "$MIN_DISK_GB")"; return 1; fi
+  while :; do
+    choice=$(wt --menu "$(t disk)" 18 $W 8 "${list[@]}") || { stop_or_continue; continue; }
+    size=$(lsblk -dbno SIZE "$choice")
+    if (( size < REC_DISK_GB * 1000000000 )); then ask "$(t small "$REC_DISK_GB")" --defaultno || continue; fi
+    ask "$(t erase "$choice  ($(gb "$size") GB $(lsblk -dno MODEL "$choice" | xargs))")" --defaultno || continue
+    DISK=$choice; return 0
+  done
+}
+
+ask_network() {
+  local nics=() n c v
+  for n in /sys/class/net/*; do
+    n=${n##*/}
+    [[ $n == lo || ! -e /sys/class/net/$n/device ]] && continue
+    ip link set "$n" up 2>/dev/null || true
+    nics+=("$n")
+  done
+  sleep 2
+  if (( ${#nics[@]} == 0 )); then NIC=""; return 0; fi
+  if (( ${#nics[@]} == 1 )); then
+    NIC=${nics[0]}
+  else
+    local items=()
+    for n in "${nics[@]}"; do
+      local state mac
+      state=$(cat "/sys/class/net/$n/operstate" 2>/dev/null || echo '?'); mac=$(cat "/sys/class/net/$n/address" 2>/dev/null || true)
+      items+=("$n" "$mac  link: $state")
+    done
+    while :; do NIC=$(wt --menu "$(t nic)" 16 $W 6 "${items[@]}") && break; stop_or_continue; done
+  fi
+
+  while :; do
+    c=$(wt --menu "$(t v4 "$NIC")" 12 $W 2 dhcp "$(t v4dhcp)" static "$(t v4static)") || { stop_or_continue; continue; }
+    V4MODE=$c
+    [[ $V4MODE == dhcp ]] && break
+    v=$(input "$(t v4addr)" "$V4ADDR") || continue
+    if ! [[ $v == */* ]] || ! valid_v4 "$v"; then msg "$(t bad "$v")"; continue; fi
+    V4ADDR=$v
+    v=$(input "$(t v4gw)" "$V4GW") || continue
+    if [[ $v == */* ]] || ! valid_v4 "$v"; then msg "$(t bad "$v")"; continue; fi
+    V4GW=$v
+    v=$(input "$(t dns)" "$DNS") || continue
+    local d okdns=1
+    for d in $v; do valid_v4 "$d" || valid_v6 "$d" || okdns=0; done
+    if [[ -z $v || $okdns == 0 ]]; then msg "$(t bad "$v")"; continue; fi
+    DNS=$v
+    break
+  done
+
+  while :; do
+    c=$(wt --menu "$(t v6 "$NIC")" 13 $W 3 auto "$(t v6auto)" static "$(t v6static)" none "$(t v6none)") || { stop_or_continue; continue; }
+    V6MODE=$c
+    [[ $V6MODE != static ]] && break
+    v=$(input "$(t v6addr)" "$V6ADDR") || continue
+    if ! [[ $v == */* ]] || ! valid_v6 "$v"; then msg "$(t bad "$v")"; continue; fi
+    V6ADDR=$v
+    v=$(input "$(t v6gw)" "$V6GW") || continue
+    if [[ $v == */* ]] || ! valid_v6 "$v"; then msg "$(t bad "$v")"; continue; fi
+    V6GW=$v
+    break
+  done
+}
+
+ask_timezone() {
+  local v
+  while :; do
+    v=$(input "$(t tz)" "$TZ_SEL") || { stop_or_continue; continue; }
+    if valid_tz "$v"; then TZ_SEL=$v; return 0; fi
+    msg "$(t bad "$v")"
+  done
+}
+
+ask_password() {
+  local a b
+  while :; do
+    a=$(wt --passwordbox "$(t pw1)" 13 $W) || { stop_or_continue; continue; }
+    if (( ${#a} < 10 )); then msg "$(t pwshort)"; continue; fi
+    b=$(wt --passwordbox "$(t pw2)" 9 $W) || continue
+    if [[ $a != "$b" ]]; then msg "$(t pwdiff)"; continue; fi
+    ROOTPW=$a; break
+  done
+  if ask "$(t sshpw)" --defaultno; then SSHPW=1; else SSHPW=0; fi
+}
+
+summary() {
+  local v4 v6 size
+  size=$(lsblk -dbno SIZE "$DISK")
+  case $V4MODE in dhcp) v4=$(t v4dhcp) ;; *) v4="$V4ADDR via $V4GW, DNS $DNS" ;; esac
+  case $V6MODE in auto) v6=$(t v6auto) ;; static) v6="$V6ADDR via $V6GW" ;; *) v6=$(t v6none) ;; esac
+  ask "$(t summary "$DISK ($(gb "$size") GB)" "${NIC:-—}" "$v4" "$v6" "$TZ_SEL" "$FIRMWARE")" --defaultno
+}
+
+# ---------------------------------------------------------------------------- install
+GAUGE_ON=0
+gauge_start() {
+  [[ $AUTO == 1 ]] && return 0
+  exec 4> >(whiptail --backtitle "$BACKTITLE" --title "$(t title)" --gauge "" 8 $W 0)
+  GAUGE_ON=1
+}
+gauge() {
+  log "[$1%] $2"
+  [[ $GAUGE_ON == 1 ]] && printf 'XXX\n%s\n%s\nXXX\n' "$1" "$2" >&4
+  return 0
+}
+gauge_stop() { if [[ $GAUGE_ON == 1 ]]; then exec 4>&-; GAUGE_ON=0; sleep 0.3; fi; }
+
+in_target() { chroot "$TARGET" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive "$@"; }
+
+unmount_target() {
+  local m
+  for m in $(findmnt -rno TARGET | grep "^$TARGET" | sort -r); do umount -l "$m" 2>/dev/null || true; done
+}
+
+STEP_FILE=/run/mf-install.step
+step() { printf '%s\n' "$2" >"$STEP_FILE"; gauge "$1" "$2"; }
+
+# run_install: install_system in a subshell with errexit, so any failing command stops it
+# (errexit does not work inside an if or ||) and the dialogs can offer to try again.
+run_install() { ( set -Eeo pipefail; install_system ); }
+
+install_system() {
+  local p_efi p_root uuid_root uuid_efi ram_kb swap_mb
+  unmount_target
+  step 2 "$(t g_part)"
+  log "disk $DISK, firmware $FIRMWARE"
+  swapoff -a 2>/dev/null || true
+  { wipefs -af "$DISK"; sgdisk --zap-all "$DISK"; } >>"$LOG" 2>&1
+  # GPT with a BIOS boot partition and an EFI system partition: the disk starts on BIOS and
+  # UEFI machines, so it can move to other hardware or another VM firmware later.
+  sgdisk -n1:1M:+1M -t1:EF02 -c1:bios-boot \
+         -n2:0:+512M -t2:EF00 -c2:efi \
+         -n3:0:0 -t3:8304 -c3:mailfilter "$DISK" >>"$LOG" 2>&1
+  partprobe "$DISK" >>"$LOG" 2>&1 || true
+  udevadm settle
+  p_efi=$(part "$DISK" 2); p_root=$(part "$DISK" 3)
+  for _ in $(seq 20); do [[ -b $p_root ]] && break; sleep 0.5; done
+  mkfs.vfat -F 32 -n EFI "$p_efi" >>"$LOG" 2>&1
+  mkfs.ext4 -F -q -L mailfilter "$p_root" >>"$LOG" 2>&1
+  mkdir -p "$TARGET"
+  mount "$p_root" "$TARGET"
+  mkdir -p "$TARGET/boot/efi"
+  mount "$p_efi" "$TARGET/boot/efi"
+
+  step 5 "$(t g_copy)"
+  if grep -q -- '-percentage' <<<"$(unsquashfs -help 2>&1)"; then
+    local pct
+    unsquashfs -f -d "$TARGET" -percentage "$PAYLOAD" 2>>"$LOG" | while read -r pct; do
+      [[ $pct =~ ^[0-9]+$ ]] && gauge $((5 + pct * 60 / 100)) "$(t g_copy) ($pct%)"
+    done
+    [[ ${PIPESTATUS[0]} == 0 ]]
+  else
+    unsquashfs -f -d "$TARGET" -no-progress "$PAYLOAD" >>"$LOG" 2>&1
+  fi
+  [[ -x $TARGET/sbin/init || -L $TARGET/sbin/init ]]
+
+  step 66 "$(t g_conf)"
+  uuid_root=$(blkid -s UUID -o value "$p_root"); uuid_efi=$(blkid -s UUID -o value "$p_efi")
+  ram_kb=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
+  swap_mb=$(( ram_kb / 1024 )); (( swap_mb > 4096 )) && swap_mb=4096; (( swap_mb < 1024 )) && swap_mb=1024
+  fallocate -l "${swap_mb}M" "$TARGET/swapfile"
+  chmod 0600 "$TARGET/swapfile"
+  mkswap -L swap "$TARGET/swapfile" >>"$LOG" 2>&1
+  cat >"$TARGET/etc/fstab" <<EOF
+# Made by the Mailfilter installer
+UUID=$uuid_root  /          ext4  errors=remount-ro  0  1
+UUID=$uuid_efi   /boot/efi  vfat  umask=0077         0  1
+/swapfile        none       swap  sw                 0  0
+EOF
+  write_network
+  ln -sf "/usr/share/zoneinfo/$TZ_SEL" "$TARGET/etc/localtime"
+  echo "$TZ_SEL" >"$TARGET/etc/timezone"
+  if [[ -n $ROOTPW ]]; then
+    printf 'root:%s\n' "$ROOTPW" | in_target chpasswd
+  else
+    in_target passwd -l root >>"$LOG" 2>&1
+  fi
+  if [[ $SSHPW == 1 ]]; then
+    mkdir -p "$TARGET/etc/ssh/sshd_config.d"
+    printf '# Chosen in the Mailfilter installer\nPermitRootLogin yes\n' >"$TARGET/etc/ssh/sshd_config.d/10-mailfilter-root-password.conf"
+  fi
+  printf 'installed=%s\nfirmware=%s\n' "$(date -Is)" "$FIRMWARE" >>"$TARGET/etc/mailfilter/appliance"
+
+  step 72 "$(t g_boot)"
+  for m in dev dev/pts proc sys run; do mkdir -p "$TARGET/$m"; done
+  mount --bind /dev "$TARGET/dev"; mount --bind /dev/pts "$TARGET/dev/pts"
+  mount -t proc proc "$TARGET/proc"; mount --rbind /sys "$TARGET/sys"; mount --make-rslave "$TARGET/sys"
+  mount -t tmpfs tmpfs "$TARGET/run"
+  # No service starts inside the chroot while packages are installed.
+  printf '#!/bin/sh\nexit 101\n' >"$TARGET/usr/sbin/policy-rc.d"; chmod 0755 "$TARGET/usr/sbin/policy-rc.d"
+  install_bootloader
+  rm -f "$TARGET/usr/sbin/policy-rc.d"
+
+  step 85 "$(t g_initrd)"
+  # The image was built in a container: make the initramfs and boot menu for this machine.
+  in_target update-initramfs -u -k all >>"$LOG" 2>&1
+  in_target update-grub >>"$LOG" 2>&1
+
+  step 96 "$(t g_done)"
+  rm -rf "$TARGET/var/cache/mailfilter-iso"
+  cp "$LOG" "$TARGET/var/log/mailfilter-iso-install.log" 2>/dev/null || true
+  chmod 0600 "$TARGET/var/log/mailfilter-iso-install.log" 2>/dev/null || true
+  sync
+  unmount_target
+  sync
+  step 100 "$(t g_done)"
+}
+
+install_bootloader() {
+  local byid=$DISK l
+  # A stable name for the disk, so grub-pc updates keep finding it.
+  for l in /dev/disk/by-id/*; do
+    [[ $l == *-part* ]] && continue
+    if [[ $(readlink -f "$l") == "$DISK" ]]; then byid=$l; break; fi
+  done
+  if [[ $FIRMWARE == uefi ]]; then
+    printf 'grub-efi-amd64 grub2/force_efi_extra_removable boolean true\n' | in_target debconf-set-selections
+    # The packages' own grub-install may fail inside the chroot; the explicit one below
+    # decides, and dpkg --configure finishes the packages after it.
+    in_target sh -c 'dpkg -i /var/cache/mailfilter-iso/efi/*.deb' >>"$LOG" 2>&1 || log "dpkg -i (EFI) left packages unconfigured"
+    # Signed shim + GRUB (Secure Boot) and the removable path EFI/BOOT/BOOTX64.EFI, which
+    # firmware that forgets its boot entries (some VMs) still finds.
+    if ! in_target grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=debian \
+         --uefi-secure-boot --force-extra-removable --recheck >>"$LOG" 2>&1; then
+      log "grub-install could not write a boot entry (NVRAM); using the removable path only"
+      printf 'grub-efi-amd64 grub2/update_nvram boolean false\n' | in_target debconf-set-selections
+      in_target grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=debian \
+        --uefi-secure-boot --force-extra-removable --no-nvram --recheck >>"$LOG" 2>&1
+    fi
+  else
+    printf 'grub-pc grub-pc/install_devices multiselect %s\ngrub-pc grub-pc/install_devices_empty boolean false\n' "$byid" | in_target debconf-set-selections
+    in_target sh -c 'dpkg -i /var/cache/mailfilter-iso/bios/*.deb' >>"$LOG" 2>&1 || log "dpkg -i (BIOS) left packages unconfigured"
+    in_target grub-install --target=i386-pc --recheck "$DISK" >>"$LOG" 2>&1
+  fi
+  in_target dpkg --configure -a >>"$LOG" 2>&1
+  [[ -s $TARGET/boot/grub/i386-pc/core.img || -s $TARGET/boot/efi/EFI/BOOT/BOOTX64.EFI ]]
+}
+
+write_network() {
+  local f=$TARGET/etc/network/interfaces
+  {
+    echo "# Made by the Mailfilter installer. The web interface keeps its own address settings"
+    echo "# in /etc/mailfilter/mailfilter.env; change addresses here and restart networking."
+    echo "source /etc/network/interfaces.d/*"
+    echo
+    echo "auto lo"
+    echo "iface lo inet loopback"
+    if [[ -n $NIC ]]; then
+      echo
+      echo "auto $NIC"
+      if [[ $V4MODE == static ]]; then
+        echo "iface $NIC inet static"
+        echo "    address $V4ADDR"
+        echo "    gateway $V4GW"
+      else
+        echo "iface $NIC inet dhcp"
+      fi
+      case $V6MODE in
+        auto) echo; echo "iface $NIC inet6 auto" ;;
+        static) echo; echo "iface $NIC inet6 static"; echo "    address $V6ADDR"; echo "    gateway $V6GW" ;;
+      esac
+    fi
+  } >"$f"
+  if [[ $V6MODE == none && -n $NIC ]]; then
+    printf 'net.ipv6.conf.%s.disable_ipv6 = 1\n' "$NIC" >"$TARGET/etc/sysctl.d/60-mailfilter-no-ipv6.conf"
+  fi
+  if [[ $V4MODE == static ]]; then
+    rm -f "$TARGET/etc/resolv.conf"
+    { echo "# Made by the Mailfilter installer"; for d in $DNS; do echo "nameserver $d"; done; } >"$TARGET/etc/resolv.conf"
+  fi
+}
+
+failure() {
+  local tail_log c FAILED_STEP
+  gauge_stop
+  tail_log=$(tail -n 6 "$LOG" 2>/dev/null | cut -c1-70)
+  FAILED_STEP=$(cat "$STEP_FILE" 2>/dev/null || echo '?')
+  log "FAILED at: $FAILED_STEP"
+  if [[ $AUTO == 1 ]]; then tail -n 60 "$LOG" >&2; return 1; fi
+  c=$(wt --nocancel --menu "$(t failed "$FAILED_STEP\n\n$tail_log")" 22 $W 3 \
+      again "$(t again)" shell "$(t shell)" reboot "$(t reboot)") || c=again
+  case $c in
+    shell) clear; echo "exit returns to the installer"; bash -l || true; return 2 ;;
+    reboot) unmount_target; reboot; exit 0 ;;
+    *) return 2 ;;
+  esac
+}
+
+# ---------------------------------------------------------------------------- main
+: >"$LOG"; chmod 0600 "$LOG"
+log "Mailfilter installer started (auto=$AUTO, firmware=$FIRMWARE)"
+if [[ ! -s $PAYLOAD ]]; then
+  log "payload $PAYLOAD missing"
+  if [[ $AUTO == 1 ]]; then exit 1; fi
+  msg "Mailfilter image not found on the installation medium ($PAYLOAD)."; exit 1
+fi
+
+if [[ $AUTO == 1 ]]; then
+  [[ -n $DISK && -b $DISK ]] || { log "mf.disk= is missing or not a disk: '$DISK'"; exit 1; }
+  valid_tz "$TZ_SEL" || TZ_SEL=Etc/UTC
+  for n in /sys/class/net/*; do n=${n##*/}; [[ $n != lo && -e /sys/class/net/$n/device ]] && { NIC=$n; break; }; done
+  run_install; rc=$?
+  if [[ $rc != 0 ]]; then failure; exit 1; fi
+  log "done, $DONE"
+  echo "MAILFILTER-INSTALL-OK" >&2
+  systemctl "$DONE" || true
+  exit 0
+fi
+
+while :; do
+  ask_language
+  msg "$(t welcome)"
+  ram_gb=$(( ($(awk '/MemTotal/ {print $2}' /proc/meminfo) + 524288) / 1048576 ))
+  if (( ram_gb < REC_RAM_GB )); then ask "$(t lowram "$ram_gb" "$REC_RAM_GB")" --defaultno || stop_or_continue; fi
+  ask_disk || { stop_or_continue; continue; }
+  ask_network
+  ask_timezone
+  ask_password
+  summary || continue
+  while :; do
+    gauge_start
+    run_install; rc=$?
+    if [[ $rc == 0 ]]; then gauge_stop; break 2; fi
+    failure || true
+  done
+done
+
+msg "$(t ok)"
+log "done, restarting"
+eject "$(findmnt -no SOURCE "$MEDIUM" 2>/dev/null)" >/dev/null 2>&1 || true
+reboot
