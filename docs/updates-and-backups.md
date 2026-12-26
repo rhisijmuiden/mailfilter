@@ -62,12 +62,19 @@ Remote layout: `<folder>/<chain>/<NNN>/` with `*.gpg` files and `manifest.json`,
 
 Command line: `mailfilterctl remote show|set|test|list|sync|forget-hostkey`, for example `mailfilterctl remote set protocol=scp host=backup.example.org username=mf enabled=true`.
 
-## Scheduled tasks
+## Updates page (Mailfilter and the operating system)
 
-*System › Scheduled tasks* keeps the server up to date on a schedule. There are three tasks:
+*System › Updates* is the one place for every update. At the top it shows what is available right now:
+
+- **Mailfilter**: the running version and channel, new changes on that channel (*Check for updates*), *Update now*, and a link to switch between production and test (same as the Info button).
+- **Operating system**: Debian version and kernel, how many package updates wait, how many of them are security updates, which ones only a full upgrade installs (a new kernel), and whether a restart is needed. *Check for updates* downloads the newest package lists (`apt-get update`); *Install updates* runs `apt-get upgrade`, *Full upgrade* runs `apt-get dist-upgrade`. *Show packages* lists every package with its old and new version.
+- **Update everything now** (top right): Mailfilter first, then the system packages, in one run.
+
+Below that are the schedules (four tasks):
 
 | Task | What it does | Default |
 | --- | --- | --- |
+| Update everything | Application update, then the system packages (`upgrade` or `dist-upgrade`, your choice), in one run with one status mail. If the application update fails, the system packages are still updated and the run counts as failed. | Off, Sundays 04:00 |
 | Application update | Installs the newest Mailfilter version of the current channel (production or test), like the Info button: backup first, rollback when it fails. Does nothing when there is no new version. | Off, daily 04:30 |
 | System package updates | `apt-get update` + `apt-get upgrade`: every Debian package update. Never removes packages. | **On, every night at 03:30** |
 | Full system upgrade | `apt-get dist-upgrade`: may also add or remove packages when an update needs it (a new kernel). Stays on the current Debian release. | Off, Sundays 04:00 |
@@ -78,7 +85,7 @@ Only one task or backup runs at a time; a task that is due while another job run
 
 **Status mail.** After each run (or only when it fails, or never: per task) a mail goes out through *E-mail sending*, in the notification language, with the result, the updated packages and, when it failed, the end of the log. Recipients are set on the page; empty means the notification recipients. The mail is sent by the notification timer within two minutes, also after a restart the task started itself.
 
-Under the hood: `mailfilter-tasks.timer` runs `mailfilterctl task tick` every minute. Settings, state and history are in `/var/lib/mailfilterctl/tasks*.json`. From the shell: `mailfilterctl task list`, `task run os_update --wait`, `task set os_update time=02:45`, `task history`. Every run ends with a `task.succeeded` or `task.failed` event (see below).
+Under the hood: `mailfilter-tasks.timer` runs `mailfilterctl task tick` every minute. Settings, state and history are in `/var/lib/mailfilterctl/tasks*.json`. From the shell: `mailfilterctl os status --packages`, `os refresh --wait`, `task list`, `task run full_update --wait`, `task run os_update --wait`, `task set os_update time=02:45`, `task history`. Every run ends with a `task.succeeded` or `task.failed` event (see below).
 
 ## Events and hooks
 

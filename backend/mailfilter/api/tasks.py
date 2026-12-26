@@ -21,7 +21,7 @@ from ..tasks_report import mail_settings, save_mail_settings, status_for
 router = APIRouter(prefix="/system/tasks", tags=["tasks"])
 
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-TaskName = Literal["app_update", "os_update", "os_dist_upgrade"]
+TaskName = Literal["full_update", "app_update", "os_update", "os_dist_upgrade"]
 
 
 @router.get("")
@@ -32,6 +32,21 @@ def overview(db: DB, _: AdminUser) -> dict[str, Any]:
     for r in runs:
         r["mail"] = mails.get(r.get("job"))
     return {**data, "runs": runs, "mail": mail_settings(db)}
+
+
+@router.get("/os")
+def os_packages(_: AdminUser) -> dict[str, Any]:
+    """Debian package updates waiting, with the list (security updates first)."""
+    return ctl.call("os", "status", "--packages", timeout=120)
+
+
+@router.post("/os/refresh")
+def os_refresh(request: Request, db: DB, user: AdminUser) -> dict[str, Any]:
+    """Download the newest package lists (apt-get update) as a background job."""
+    job = ctl.call("os", "refresh")
+    audit(db, request, user, "system.os_refresh", "", job=job.get("id"))
+    db.commit()
+    return job
 
 
 class MailIn(BaseModel):
@@ -60,6 +75,7 @@ class TaskIn(BaseModel):
     backup: bool | None = None
     autoremove: bool | None = None
     reboot: Literal["never", "if_required"] | None = None
+    os_mode: Literal["upgrade", "dist-upgrade"] | None = None  # update everything: which OS upgrade
 
 
 @router.put("/{name}")

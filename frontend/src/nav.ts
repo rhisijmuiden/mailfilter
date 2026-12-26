@@ -57,6 +57,6 @@ export const NAV: NavItem[] = [
   { to: "/system/notifications", label: "nav.notifications", icon: BellRing, group: "system", adminOnly: true },
   { to: "/system/cluster", label: "nav.cluster", icon: Boxes, group: "system", adminOnly: true, module: "cluster" },
   { to: "/system/backups", label: "nav.backups", icon: DatabaseBackup, group: "system", adminOnly: true },
-  { to: "/system/tasks", label: "nav.tasks", icon: CalendarClock, group: "system", adminOnly: true },
+  { to: "/system/updates", label: "nav.updates", icon: CalendarClock, group: "system", adminOnly: true },
   { to: "/system/import-pmg", label: "nav.import_pmg", icon: FileInput, group: "system", adminOnly: true, module: "pmg_import" },
 ];
