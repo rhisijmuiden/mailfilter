@@ -29,9 +29,11 @@
 - Proxmox template: the setup wizard on port 8080 (first login admin / Mailfilter) only answers private networks (10/8, 172.16/12, 192.168/16, fc00::/7). It shows as a locked "Setup wizard" rule under System › Firewall until the setup is finished. Bare Debian installs (random one-time password) are unchanged.
 - Smaller fixes: the recipient test accepts only a plain mailbox, Mailtrap mailboxes are closed for customers while the module is off, a Subject with an encoded line break no longer breaks Mailtrap forwarding, password reset and two-factor tokens refuse to work without APP_SECRET, and a changed reset e-mail address is written to the audit log.
 - Unused code, translations and exports removed.
+- Web interface on React 19 and Vite 8 (faster builds with Rolldown); all libraries on their latest versions. React Router stays on 7.18, because version 8 needs a newer Node.js than Debian 13 ships.
 
 ### Fixes
 - Debian 13's one-shot freshclam timer is switched off next to the freshclam daemon: it failed every day on the daemon's log lock and showed as a failed service.
+- Dashboard over 30 days about 4x faster for administrators and 10x for customers, the trace list for customers about 10x (same numbers; new indexes on the mail trace, migration 0026).
 - System mail for the server's own name (cron and service mail to `root@<hostname>`) is delivered locally again. Before, Postfix's virtual agent kept stopping with `bad string length 0 < 1: virtual_mailbox_base` and the mail stayed in the queue.
 - Rspamd 3.11 and newer no longer crash on the inbound throttling rule (`settings.lua: attempt to index local 'res'`): it no longer uses a `/0` network.
 - Audit log: archive searches show as "Searched the archive" again (the text was filed under the wrong key).
