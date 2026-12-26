@@ -74,11 +74,12 @@ mksquashfs "$R" "$I/live/filesystem.squashfs" -comp zstd -Xcompression-level 19 
 mv "$PAYLOAD" "$I/mailfilter/rootfs.squashfs"
 echo "$VERSION ($CHANNEL, $(git -C "$SRC" rev-parse --short HEAD))" >"$I/mailfilter/version"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@CHANNEL@/$CHANNEL/g" "$SRC/appliance/iso/grub.cfg" >"$I/boot/grub/grub.cfg"
-# A volume label without spaces; live-boot finds the medium by its /live folder.
+# A volume label without spaces; live-boot finds the medium by its /live folder. Arguments
+# after -- are xorriso commands (not mkisofs options); every file is below 4 GB.
 LABEL=MAILFILTER_${VERSION//./_}
 ISO=$OUT/${NAME}_amd64.iso
 rm -f "$ISO"
-grub-mkrescue -o "$ISO" "$I" -- -volid "${LABEL:0:32}" -iso-level 3 >"$WORK/mkrescue.log" 2>&1 \
+grub-mkrescue -o "$ISO" "$I" -- -volid "${LABEL:0:32}" >"$WORK/mkrescue.log" 2>&1 \
   || { cat "$WORK/mkrescue.log" >&2; exit 1; }
 (cd "$OUT" && sha256sum "$(basename "$ISO")" >"$(basename "$ISO").sha256")
 say "Done: $ISO ($(du -h "$ISO" | cut -f1))"
