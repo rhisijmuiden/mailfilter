@@ -47,13 +47,14 @@ stop_vm() { kill "$QPID" 2>/dev/null || true; wait "$QPID" 2>/dev/null || true; 
 say "Boot menu of the ISO"
 "${QEMU[@]}" -cdrom "$ISO" -serial "file:$W/menu.log" &
 QPID=$!
-# GRUB waits 10 seconds, then the kernel writes to the serial console as well.
-wait_for "$W/menu.log" "Linux version" 180 || fail "the ISO did not start the kernel from its boot menu"
-sleep 30
-grep -qa "Kernel panic" "$W/menu.log" && fail "kernel panic in the live system"
-grep -qai "unable to find a medium" "$W/menu.log" && fail "live-boot did not find the ISO"
+# GRUB waits 10 seconds; the live system then starts the installer, which writes one line
+# to the serial console (the kernel itself is quiet in the default entry).
+wait_for "$W/menu.log" "Mailfilter installer started" 300 || {
+  grep -qa "Kernel panic" "$W/menu.log" && fail "kernel panic in the live system"
+  fail "the ISO did not start the installer from its boot menu"
+}
 stop_vm
-echo "ok: GRUB menu -> kernel -> live system"
+echo "ok: GRUB menu -> kernel -> live system -> installer"
 
 say "Unattended install on an empty disk"
 xorriso -osirrox on -indev "$ISO" -extract /live/vmlinuz "$W/vmlinuz" -extract /live/initrd.img "$W/initrd.img" >/dev/null 2>&1 \
