@@ -259,14 +259,17 @@ def _env() -> dict:
 
 def _wizard_private() -> bool:
     """The setup wizard only for private networks: the Proxmox template (known first login
-    admin / Mailfilter). The ISO writes wizard=open in /etc/mailfilter/appliance, because it
-    starts with a random one-time password like a bare install (install/lib/web.sh)."""
+    admin / Mailfilter). Only the ISO (flavor=iso and wizard=open in /etc/mailfilter/appliance)
+    opens it to everyone, because it starts with a random one-time password like a bare
+    install (install/lib/web.sh wizard_private). An unreadable file counts as private."""
     try:
         text = (paths.etc() / "appliance").read_text()
-    except OSError:
+    except FileNotFoundError:
         return False
-    values = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
-    return values.get("wizard", "private").strip() != "open"
+    except OSError:
+        return True
+    values = {k.strip(): v.strip() for k, v in (line.split("=", 1) for line in text.splitlines() if "=" in line)}
+    return not (values.get("flavor") == "iso" and values.get("wizard") == "open")
 
 
 def _ssh_ports() -> list[int] | None:

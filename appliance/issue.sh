@@ -26,7 +26,7 @@ sv() { sed -n "s/^$1=//p" "$ETC/mailfilter.env" 2>/dev/null | tail -1; }
       echo "  Setup (open in your browser):"
       [[ -n $v4 ]] && echo "    http://$v4:8080/"
       [[ -n $v6 ]] && echo "    http://[$v6]:8080/"
-      if [[ $(sed -n 's/^wizard=//p' "$ETC/appliance" 2>/dev/null | tail -1) != open ]]; then
+      if ! grep -qx 'wizard=open' "$ETC/appliance" 2>/dev/null || ! grep -qx 'flavor=iso' "$ETC/appliance" 2>/dev/null; then
         echo "  (only from private networks: 10/8, 172.16/12, 192.168/16, fc00::/7)"
       fi
     fi

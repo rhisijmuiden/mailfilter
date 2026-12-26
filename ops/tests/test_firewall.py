@@ -69,6 +69,11 @@ def test_web_follows_web_access(fw):
     (fw / "appliance").write_text("flavor=iso\nwizard=open\nbranch=test\n")
     k = keys()
     assert k["web"]["ports"] == ["80/tcp", "8443/tcp", "8080/tcp"] and "setup_wizard" not in k
+    # wizard=open without flavor=iso (a template) stays private
+    (fw / "appliance").write_text("wizard=open\nbranch=test\n")
+    assert "setup_wizard" in keys()
+    (fw / "appliance").write_text("flavor=iso\r\nwizard=open \r\n")
+    assert "setup_wizard" not in keys()
     (fw / "setup-wizard-pending").unlink()
     assert "setup_wizard" not in keys()
 

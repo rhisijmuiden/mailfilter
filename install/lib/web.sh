@@ -170,11 +170,15 @@ nft_accept() {
 WIZARD_PRIVATE_NETS=(10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7)
 
 # wizard_private: true when the setup wizard is only for private networks. That is the
-# Proxmox template (known first login); the ISO writes wizard=open in /etc/mailfilter/appliance
+# Proxmox template (known first login); the ISO writes flavor=iso + wizard=open in /etc/mailfilter/appliance
 # because it starts with a random one-time password, like a bare install.
 wizard_private() {
-  [[ -f $MF_ETC/appliance ]] || return 1
-  [[ $(sed -n 's/^wizard=//p' "$MF_ETC/appliance" | tail -1) != open ]]
+  [[ -e $MF_ETC/appliance ]] || return 1
+  local kv flavor="" wizard=""
+  kv=$(tr -d '\r \t' <"$MF_ETC/appliance" 2>/dev/null) || return 0
+  flavor=$(sed -n 's/^flavor=//p' <<<"$kv" | tail -1)
+  wizard=$(sed -n 's/^wizard=//p' <<<"$kv" | tail -1)
+  ! [[ $flavor == iso && $wizard == open ]]
 }
 
 # web_firewall_rules: WEB_RULES for templates/nftables/nftables.conf.

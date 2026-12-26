@@ -264,7 +264,7 @@ ask_network() {
     V4GW=$v
     v=$(input "$(t dns)" "$DNS") || continue
     local d okdns=1
-    for d in $v; do valid_v4 "$d" || valid_v6 "$d" || okdns=0; done
+    for d in $v; do [[ $d != */* ]] && { valid_v4 "$d" || valid_v6 "$d"; } || okdns=0; done
     if [[ -z $v || $okdns == 0 ]]; then msg "$(t bad "$v")"; continue; fi
     DNS=$v
     break
@@ -519,6 +519,10 @@ fi
 
 if [[ $AUTO == 1 ]]; then
   [[ -n $DISK && -b $DISK ]] || { log "mf.disk= is missing or not a disk: '$DISK'"; exit 1; }
+  DISK=$(readlink -f "$DISK")
+  # Never the medium the installer runs from.
+  if [[ " $(disk_of_medium | tr '\n' ' ') " == *" $DISK "* ]]; then log "mf.disk=$DISK is the installation medium"; exit 1; fi
+  if [[ -n $ROOTPW && ${#ROOTPW} -lt 10 ]]; then log "mf.rootpw= is shorter than 10 characters"; exit 1; fi
   valid_tz "$TZ_SEL" || TZ_SEL=Etc/UTC
   for n in /sys/class/net/*; do n=${n##*/}; [[ $n != lo && -e /sys/class/net/$n/device ]] && { NIC=$n; break; }; done
   run_install; rc=$?

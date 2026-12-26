@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: iso-${{ github.ref }}
@@ -95,6 +95,10 @@ jobs:
     needs: [build, test]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -107,7 +111,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag=iso-test
-          notes="Installer ISO of the test channel, version ${{ needs.build.outputs.version }}, commit ${GITHUB_SHA::7}: Debian 13 with Mailfilter already installed. Boots on BIOS and UEFI from a DVD, a USB stick (write it with dd, Rufus in DD mode, or balenaEtcher) or as a VM's CD-ROM. Rebuilt on every change to the test branch."
+          notes="Installer ISO of the test channel, version $VERSION, commit ${GITHUB_SHA::7}: Debian 13 with Mailfilter already installed. Boots on BIOS and UEFI from a DVD, a USB stick (write it with dd, Rufus in DD mode, or balenaEtcher) or as a VM's CD-ROM. Rebuilt on every change to the test branch."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             gh release edit "$tag" --prerelease --title "Installer ISO (test channel)" --notes "$notes"
@@ -121,11 +125,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag=v${{ needs.build.outputs.version }}
+          tag=v$VERSION
           # The Proxmox template workflow may make the same release at the same moment.
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --target "$GITHUB_SHA" --latest --title "Mailfilter ${{ needs.build.outputs.version }}" \
-              --notes "Mailfilter ${{ needs.build.outputs.version }}. See CHANGELOG.md. Attached: the Proxmox LXC template and the installer ISO." \
+            gh release create "$tag" --target "$GITHUB_SHA" --latest --title "Mailfilter $VERSION" \
+              --notes "Mailfilter $VERSION. See CHANGELOG.md. Attached: the Proxmox LXC template and the installer ISO." \
               || sleep 10
           fi
           gh release upload "$tag" out/mailfilter-production_amd64.iso out/mailfilter-production_amd64.iso.sha256 --clobber
