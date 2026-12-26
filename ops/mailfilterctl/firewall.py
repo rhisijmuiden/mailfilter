@@ -257,6 +257,21 @@ def _env() -> dict:
     return out
 
 
+def _wizard_private() -> bool:
+    """The setup wizard only for private networks: the Proxmox template (known first login
+    admin / Mailfilter). Only the ISO (flavor=iso and wizard=open in /etc/mailfilter/appliance)
+    opens it to everyone, because it starts with a random one-time password like a bare
+    install (install/lib/web.sh wizard_private). An unreadable file counts as private."""
+    try:
+        text = (paths.etc() / "appliance").read_text()
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    values = {k.strip(): v.strip() for k, v in (line.split("=", 1) for line in text.splitlines() if "=" in line)}
+    return not (values.get("flavor") == "iso" and values.get("wizard") == "open")
+
+
 def _ssh_ports() -> list[int] | None:
     """Ports sshd listens on, or None without an SSH server."""
     if os.environ.get("MF_SSH_PORTS") is not None:
@@ -326,7 +341,7 @@ def context() -> dict:
         "web_from": _safe_nets(e.get("MF_WEB_FROM", "")),
         "trusted_proxies": _safe_nets(e.get("MF_TRUSTED_PROXIES", "")),
         "wizard": (paths.etc() / "setup-wizard-pending").exists(),
-        "appliance": (paths.etc() / "appliance").exists(),
+        "appliance": _wizard_private(),
         "ssh_ports": _ssh_ports(),
         "relay_ports": _relay_ports(),
         "relay_names": names,

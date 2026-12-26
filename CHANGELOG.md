@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Installer ISO
+- New: a bootable **installer ISO** with Debian 13 and Mailfilter already installed, for physical servers and VMs (BIOS and UEFI, DVD, USB stick or a VM's CD-ROM). No internet needed during the installation. See [docs/iso.md](docs/iso.md).
+- The installer (English or Dutch) asks for the disk, network card, IPv4 (DHCP or fixed), IPv6 (automatic, fixed or off), time zone and root password. Serial-console entry for IPMI/iDRAC/iLO, and an unattended mode for roll-outs.
+- After the restart the console shows the setup wizard address with **admin** and a random one-time password, like a bare-Debian install. The Proxmox template keeps **admin** / **Mailfilter** with the wizard limited to private networks.
+- Published on every change: `releases/download/iso-test/mailfilter-test_amd64.iso` (test) and `releases/latest/download/mailfilter-production_amd64.iso` (production), tested in QEMU on BIOS and UEFI first.
+
 ### Updates
 - System › Scheduled tasks is now **System › Updates**: one page that shows what is available for Mailfilter (new changes on the channel) and the operating system (package updates, security updates first, what only a full upgrade installs, restart needed), installs it right away, and schedules it.
 - New task **Update everything**: Mailfilter first, then the system packages (upgrade or dist-upgrade), in one run with one status mail. Button *Update everything now* at the top of the page.

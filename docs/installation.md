@@ -5,6 +5,8 @@
 This guide takes you from a bare Debian 13 server to a working Mailfilter that filters the mail of your first domain.
 
 > **On Proxmox?** Use the ready-made [Proxmox LXC template](proxmox.md) instead: download it in Proxmox, create a container, and a wizard in the web interface does the rest.
+>
+> **New physical server or VM?** The [installer ISO](iso.md) puts Debian 13 with Mailfilter on it in a few minutes, without internet.
 
 ## 1. What you need
 

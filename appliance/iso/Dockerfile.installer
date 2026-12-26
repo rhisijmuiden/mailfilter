@@ -1,0 +1,29 @@
+# The small live system the Mailfilter ISO boots into: a kernel with live-boot and the
+# tools appliance/iso/mf-install needs to put the prepared Mailfilter system on a disk.
+# appliance/iso/build.sh exports it as /live/filesystem.squashfs on the ISO.
+FROM debian:trixie
+
+ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
+# hadolint ignore=DL3008
+RUN sed -i 's/^Components: main$/Components: main non-free-firmware/' /etc/apt/sources.list.d/debian.sources \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+      systemd systemd-sysv linux-image-amd64 live-boot initramfs-tools \
+      parted gdisk dosfstools e2fsprogs squashfs-tools util-linux kmod udev \
+      whiptail iproute2 pciutils kbd console-setup locales ca-certificates \
+      firmware-linux-free tzdata \
+ && sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/; s/^# *nl_NL.UTF-8/nl_NL.UTF-8/' /etc/locale.gen && locale-gen \
+ && echo 'LANG=C.UTF-8' >/etc/default/locale \
+ && echo mailfilter-installer >/etc/hostname \
+ && passwd -d root \
+ && rm -f /usr/sbin/policy-rc.d /etc/apt/apt.conf.d/docker-* /etc/dpkg/dpkg.cfg.d/docker-* \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY mf-install /usr/local/sbin/mf-install
+COPY mf-installer.service mf-installer-serial.service /etc/systemd/system/
+# The installer owns the first console; the other consoles (Alt+F2) keep a login for rescue work.
+RUN chmod 0755 /usr/local/sbin/mf-install \
+ && systemctl enable mf-installer.service mf-installer-serial.service \
+ && systemctl mask serial-getty@ttyS0.service \
+ && systemctl mask getty@tty1.service \
+ && update-initramfs -u -k all

@@ -1,0 +1,24 @@
+# Starts the Mailfilter installer on the serial console (boot menu: serial console only),
+# for servers managed over IPMI/iDRAC/iLO serial-over-LAN.
+[Unit]
+Description=Mailfilter installer
+After=systemd-user-sessions.service systemd-udev-settle.service local-fs.target
+# "serial console only" in the boot menu runs it on ttyS0 instead (mf-installer-serial.service)
+ConditionKernelCommandLine=mf.console=ttyS0
+Wants=systemd-udev-settle.service
+
+[Service]
+Type=idle
+ExecStart=/usr/local/sbin/mf-install
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyS0
+TTYReset=yes
+TTYVHangup=yes
+Environment=TERM=vt100 LANG=C.UTF-8 NEWT_COLORS=root=,black
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
