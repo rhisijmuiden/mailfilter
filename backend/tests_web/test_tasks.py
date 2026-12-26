@@ -47,7 +47,7 @@ def test_list_configure_run(admin, ctl):
     r = admin.get("/api/system/tasks")
     assert r.status_code == 200, r.text
     data = r.json()
-    assert [t["name"] for t in data["tasks"]] == ["app_update", "os_update", "os_dist_upgrade"]
+    assert [t["name"] for t in data["tasks"]] == ["full_update", "app_update", "os_update", "os_dist_upgrade"]
     assert data["runs"] == [] and data["mail"] == {"to": []}
 
     body = {"enabled": True, "frequency": "weekly", "time": "02:15", "weekday": 0, "notify": "failure",
@@ -116,3 +116,22 @@ def test_status_mail_dutch_and_own_recipients(users, sent):
         db.commit()
     assert sent[0][0] == ["beheer@rhis.nl"]
     assert "geslaagd" in sent[0][1] and "volgens schema" in sent[0][2]
+
+
+def test_os_packages_and_refresh(admin, customer, ctl):
+    assert customer.get("/api/system/tasks/os").status_code == 403
+    assert customer.post("/api/system/tasks/os/refresh").status_code == 403
+    st = admin.get("/api/system/tasks/os").json()
+    assert st["upgradable"] == 1 and st["security"] == 1
+    assert st["packages"][0]["name"] == "openssl" and st["packages"][0]["security"]
+    job = admin.post("/api/system/tasks/os/refresh").json()
+    assert job["kind"] == "os_refresh" and job["state"] == "done", job
+
+
+def test_full_update_settings(admin, ctl):
+    body = {"enabled": True, "frequency": "weekly", "time": "04:00", "weekday": 6, "notify": "always",
+            "backup": True, "autoremove": True, "reboot": "if_required", "os_mode": "dist-upgrade"}
+    r = admin.put("/api/system/tasks/full_update", json=body)
+    assert r.status_code == 200, r.text
+    assert r.json()["config"]["os_mode"] == "dist-upgrade"
+    assert admin.put("/api/system/tasks/full_update", json={**body, "os_mode": "full"}).status_code == 422

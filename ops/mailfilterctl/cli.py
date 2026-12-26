@@ -76,7 +76,8 @@ def _job_firewall_rollback(job: jobs.Job) -> dict:
 jobs.HANDLERS.update(update=_job_update, backup=_job_backup, restore=_job_restore, remote_sync=_job_remote_sync,
                      web=_job_web, setup=_job_setup, setup_install=_job_setup_install,
                      setup_finish=_job_setup_finish, task=tasks.handle,
-                     firewall=_job_firewall, firewall_rollback=_job_firewall_rollback, snmp=_job_snmp)
+                     firewall=_job_firewall, firewall_rollback=_job_firewall_rollback, snmp=_job_snmp,
+                     os_refresh=lambda job: tasks.refresh(log=job.log, step=job.step))
 
 
 def _launch(kind: str, params: dict, wait: bool) -> dict:
@@ -224,6 +225,11 @@ def build_parser() -> argparse.ArgumentParser:
     th.add_argument("--task", choices=tasks.TASKS)
     th.add_argument("--limit", type=int, default=50)
     tk.add_parser("tick", help="start the tasks that are due (run every minute by mailfilter-tasks.timer)")
+    osp = sub.add_parser("os", help="operating system packages (Debian)").add_subparsers(dest="action", required=True)
+    ost = osp.add_parser("status", help="package updates waiting, from the last package list")
+    ost.add_argument("--packages", action="store_true", help="also list the packages")
+    osr = osp.add_parser("refresh", help="download the newest package lists (apt-get update)")
+    osr.add_argument("--wait", action="store_true")
     qu = sub.add_parser("queue", help="mail queue: list, delete or retry delayed mail (never the quarantine)").add_subparsers(
         dest="action", required=True)
 
@@ -335,6 +341,10 @@ def dispatch(a) -> object:
         return _firewall(a)
     if a.cmd == "task":
         return _task(a)
+    if a.cmd == "os":
+        if a.action == "status":
+            return tasks.os_status(packages=a.packages)
+        return _launch("os_refresh", {}, a.wait)
     if a.cmd == "queue":
         if a.action == "list":
             return queue_mod.list_queue(a.queue, a.domain, a.sender, a.recipient)

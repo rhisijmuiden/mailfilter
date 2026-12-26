@@ -93,7 +93,7 @@ def test_missed_run_is_caught_up_but_not_after_six_hours(env, apt):
     assert tasks.tick(at(2026, 11, 28, 8, 0))["started"]  # 03:30 missed, 4.5 h late: still run
     tasks.tick(at(2026, 11, 28, 12, 0))
     assert tasks.tick(at(2026, 11, 29, 10, 0))["started"] == []  # 6.5 h late: skipped
-    assert tasks.list_tasks()["tasks"][1]["missed"]
+    assert next(t for t in tasks.list_tasks()["tasks"] if t["name"] == "os_update")["missed"]
 
 
 def test_tick_waits_while_another_job_runs(env, apt):
@@ -179,3 +179,51 @@ def test_cli(env, apt, capsys):
     assert cli.main(["--json", "task", "history", "--task", "os_update"]) == 0
     runs = json.loads(capsys.readouterr().out)["runs"]
     assert runs[0]["by"] == "a@b.nl" and runs[0]["trigger"] == "manual"
+
+
+def test_os_status_lists_packages_with_security_and_held_back(env, apt, tmp_path, monkeypatch):
+    stamp = tmp_path / "pkgcache.bin"
+    stamp.write_text("")
+    monkeypatch.setenv("MF_APT_STAMP", str(stamp))
+    st = tasks.os_status(packages=True)
+    assert (st["upgradable"], st["dist_upgradable"], st["security"]) == (2, 3, 1)
+    assert st["refreshed"].endswith("Z")
+    first, *_, last = st["packages"]
+    assert first["name"] == "openssl" and first["security"] and not first["held_back"]
+    assert last["name"] == "linux-image-amd64" and last["held_back"] and last["from"] == ""
+    assert "packages" not in tasks.os_status()
+
+
+def test_refresh_job(env, apt, capsys):
+    assert cli.main(["--json", "os", "refresh", "--wait"]) == 0
+    job = json.loads(capsys.readouterr().out)
+    assert job["kind"] == "os_refresh" and job["state"] == "done"
+    assert job["result"]["dist_upgradable"] == 3 and "3 package update(s)" in job["message"]
+    assert apt.read_text().splitlines()[0].startswith("update")
+
+
+def test_full_update_runs_app_then_os(env, apt, monkeypatch):
+    order = []
+    monkeypatch.setattr(tasks.system, "check", lambda log=None: order.append("check") or {
+        "update_available": True, "current": {}, "commits": [{"subject": "Fix"}]})
+    monkeypatch.setattr(tasks.system, "apply", lambda branch, backup=True, log=None, step=None: order.append(
+        ("apply", backup)) or {"message": "Updated to 1.3.0", "changed": True})
+    tasks.set_task("full_update", {"os_mode": "dist-upgrade", "backup": False})
+    job = jobs.get(tasks.run_now("full_update")["id"])
+    assert job["state"] == "done", job["message"]
+    assert order == ["check", ("apply", False)]
+    assert job["result"]["count"] == 3 and job["result"]["app"]["changed"] and job["result"]["commits"]
+    assert job["message"] == "Updated to 1.3.0; 3 package(s) updated"
+    assert any(c.endswith("--force-confold dist-upgrade") for c in apt.read_text().splitlines())
+    with pytest.raises(CtlError, match="upgrade or dist-upgrade"):
+        tasks.set_task("full_update", {"os_mode": "full"})
+
+
+def test_full_update_still_updates_os_when_app_fails(env, apt, monkeypatch):
+    def boom(log=None):
+        raise CtlError("GitHub unreachable")
+    monkeypatch.setattr(tasks.system, "check", boom)
+    job = jobs.get(tasks.run_now("full_update")["id"])
+    assert job["state"] == "failed" and "GitHub unreachable" in job["message"] and "2 package(s) updated" in job["message"]
+    assert any(c.endswith("--force-confold upgrade") for c in apt.read_text().splitlines())
+    assert tasks.history()[0]["ok"] is False

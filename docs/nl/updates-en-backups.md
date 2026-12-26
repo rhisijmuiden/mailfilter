@@ -62,12 +62,19 @@ Opbouw extern: `<map>/<reeks>/<NNN>/` met `*.gpg`-bestanden en `manifest.json`, 
 
 Opdrachtregel: `mailfilterctl remote show|set|test|list|sync|forget-hostkey`, bijvoorbeeld `mailfilterctl remote set protocol=scp host=backup.example.org username=mf enabled=true`.
 
-## Geplande taken
+## Updates-pagina (Mailfilter en het besturingssysteem)
 
-*Systeem › Geplande taken* houdt de server volgens schema up-to-date. Er zijn drie taken:
+*Systeem › Updates* is de plek voor alle updates. Bovenaan staat wat er nu klaarstaat:
+
+- **Mailfilter**: de draaiende versie en het kanaal, nieuwe wijzigingen op dat kanaal (*Controleren op updates*), *Nu bijwerken*, en een link om tussen productie en test te wisselen (zoals de Info-knop).
+- **Besturingssysteem**: Debian-versie en kernel, hoeveel pakketupdates klaarstaan, hoeveel daarvan beveiligingsupdates zijn, welke alleen een volledige upgrade installeert (een nieuwe kernel), en of een herstart nodig is. *Controleren op updates* downloadt de nieuwste pakketlijsten (`apt-get update`); *Updates installeren* draait `apt-get upgrade`, *Volledige upgrade* draait `apt-get dist-upgrade`. *Pakketten tonen* laat elk pakket zien met oude en nieuwe versie.
+- **Alles nu bijwerken** (rechtsboven): eerst Mailfilter, daarna de systeempakketten, in één run.
+
+Daaronder staan de schema's (vier taken):
 
 | Taak | Wat hij doet | Standaard |
 | --- | --- | --- |
+| Alles bijwerken | Applicatie-update, daarna de systeempakketten (`upgrade` of `dist-upgrade`, naar keuze), in één run met één statusmail. Mislukt de applicatie-update, dan worden de systeempakketten toch bijgewerkt en telt de run als mislukt. | Uit, zondag 04:00 |
 | Applicatie-update | Installeert de nieuwste Mailfilter-versie van het huidige kanaal (productie of test), net als de Info-knop: eerst een backup, terugdraaien als het misgaat. Doet niets als er geen nieuwe versie is. | Uit, dagelijks 04:30 |
 | Systeempakketten bijwerken | `apt-get update` + `apt-get upgrade`: alle updates van Debian-pakketten. Verwijdert nooit pakketten. | **Aan, elke nacht om 03:30** |
 | Volledige systeemupgrade | `apt-get dist-upgrade`: mag ook pakketten toevoegen of verwijderen als een update dat nodig heeft (een nieuwe kernel). Blijft op de huidige Debian-versie. | Uit, zondag 04:00 |
@@ -78,7 +85,7 @@ Er draait één taak of backup tegelijk; een taak die aan de beurt is terwijl ee
 
 **Statusmail.** Na elke run (of alleen als het misgaat, of nooit: per taak) gaat er een mail uit via *E-mail verzenden*, in de taal van de meldingen, met het resultaat, de bijgewerkte pakketten en, als het misging, het einde van het logboek. De ontvangers stel je op de pagina in; leeg betekent de ontvangers van Meldingen. De meldingstimer verstuurt de mail binnen twee minuten, ook na een herstart die de taak zelf deed.
 
-Onder de motorkap: `mailfilter-tasks.timer` draait elke minuut `mailfilterctl task tick`. Instellingen, status en geschiedenis staan in `/var/lib/mailfilterctl/tasks*.json`. Vanaf de shell: `mailfilterctl task list`, `task run os_update --wait`, `task set os_update time=02:45`, `task history`. Elke run eindigt met een event `task.succeeded` of `task.failed` (zie hieronder).
+Onder de motorkap: `mailfilter-tasks.timer` draait elke minuut `mailfilterctl task tick`. Instellingen, status en geschiedenis staan in `/var/lib/mailfilterctl/tasks*.json`. Vanaf de shell: `mailfilterctl os status --packages`, `os refresh --wait`, `task list`, `task run full_update --wait`, `task run os_update --wait`, `task set os_update time=02:45`, `task history`. Elke run eindigt met een event `task.succeeded` of `task.failed` (zie hieronder).
 
 ## Events en hooks
 

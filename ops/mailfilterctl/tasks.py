@@ -20,7 +20,8 @@ from pathlib import Path
 from . import jobs, paths, system
 from .util import CtlError, iso, now, read_json, run, write_json
 
-TASKS = ("app_update", "os_update", "os_dist_upgrade")
+TASKS = ("full_update", "app_update", "os_update", "os_dist_upgrade")
+OS_MODES = ("upgrade", "dist-upgrade")
 FREQUENCIES = ("daily", "weekly", "monthly")
 NOTIFY = ("always", "failure", "never")
 REBOOT = ("never", "if_required")
@@ -30,6 +31,11 @@ HISTORY_KEEP = 200
 REBOOT_FLAG = Path("/run/reboot-required")
 
 DEFAULTS: dict[str, dict] = {
+    # Everything in one run: Mailfilter first, then the operating system, one status mail.
+    # Off by default: the separate nightly package update below already runs.
+    "full_update": {"enabled": False, "frequency": "weekly", "time": "04:00", "weekday": 6, "day": 1,
+                    "notify": "always", "backup": True, "os_mode": "upgrade", "autoremove": True,
+                    "reboot": "if_required"},
     # Off until the admin switches it on: it can restart every service on the server.
     "app_update": {"enabled": False, "frequency": "daily", "time": "04:30", "weekday": 6, "day": 1,
                    "notify": "always", "backup": True},
@@ -44,7 +50,8 @@ APT_ENV = {"DEBIAN_FRONTEND": "noninteractive", "APT_LISTCHANGES_FRONTEND": "non
 APT_OPTS = ["-y", "-q", "-o", "DPkg::Lock::Timeout=900", "-o", "Dpkg::Options::=--force-confdef",
             "-o", "Dpkg::Options::=--force-confold"]
 _TIME = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
-_INST = re.compile(r"^Inst (\S+) (?:\[(\S+)\] )?\((\S+)")
+_INST = re.compile(r"^Inst (\S+) (?:\[(\S+)\] )?\((\S+)(?: ([^\[)]*))?")
+APT_STAMP = Path("/var/cache/apt/pkgcache.bin")  # rewritten by every apt-get update
 
 
 def _config_path() -> Path:
@@ -98,6 +105,8 @@ def _validate(name: str, cfg: dict) -> dict:
         raise CtlError("Day of the month must be 1 to 28")
     if out["notify"] not in NOTIFY:
         raise CtlError("Status mail must be always, failure or never")
+    if "os_mode" in out and out["os_mode"] not in OS_MODES:
+        raise CtlError("OS mode must be upgrade or dist-upgrade")
     if "reboot" in out and out["reboot"] not in REBOOT:
         raise CtlError("Reboot must be never or if_required")
     return out
@@ -224,17 +233,49 @@ def list_tasks() -> dict:
     }
 
 
-def os_status() -> dict:
-    """Packages waiting for an upgrade, from apt's last package list (no download)."""
-    out = {"reboot_required": REBOOT_FLAG.exists(), "upgradable": None, "dist_upgradable": None}
-    if not os.environ.get("MF_APT_CMD") and not Path("/usr/bin/apt-get").exists():
+def _apt_available() -> bool:
+    return bool(os.environ.get("MF_APT_CMD")) or Path("/usr/bin/apt-get").exists()
+
+
+def _lists_refreshed() -> str | None:
+    stamp = Path(os.environ.get("MF_APT_STAMP", str(APT_STAMP)))
+    try:
+        return iso(dt.datetime.fromtimestamp(stamp.stat().st_mtime, dt.timezone.utc).replace(microsecond=0))
+    except OSError:
+        return None
+
+
+def os_status(packages: bool = False) -> dict:
+    """Packages waiting for an upgrade, from apt's last package list (no download).
+
+    With ``packages`` also the list itself: every package a full upgrade would touch,
+    marked when it is a security update and when a plain upgrade leaves it out."""
+    out = {"reboot_required": REBOOT_FLAG.exists(), "upgradable": None, "dist_upgradable": None,
+           "security": None, "refreshed": _lists_refreshed()}
+    if not _apt_available():
         return out
     try:
-        out["upgradable"] = len(_simulate("upgrade"))
-        out["dist_upgradable"] = len(_simulate("dist-upgrade"))
+        up = _simulate("upgrade")
+        dist = _simulate("dist-upgrade")
     except CtlError:
-        pass
+        return out
+    names = {p["name"] for p in up}
+    for p in dist:
+        p["held_back"] = p["name"] not in names
+    out.update(upgradable=len(up), dist_upgradable=len(dist), security=sum(1 for p in dist if p["security"]))
+    if packages:
+        out["packages"] = sorted(dist, key=lambda p: (not p["security"], p["held_back"], p["name"]))[:500]
     return out
+
+
+def refresh(log=print, step=None) -> dict:
+    """apt-get update, so the next look at the packages shows what is new (job kind os_refresh)."""
+    step = step or (lambda text, *_, **__: log(text))
+    step("Refreshing the package lists", "task_apt_update")
+    _apt(["update", "-q", "-o", "DPkg::Lock::Timeout=900"], log, timeout=900)
+    st = os_status()
+    msg = (f"{st['dist_upgradable']} package update(s) available" if st["dist_upgradable"] else "Everything is up to date")
+    return {"message": msg, **st}
 
 
 def history(limit: int = 50, task: str | None = None) -> list[dict]:
@@ -265,7 +306,9 @@ def _simulate(action: str, log=None) -> list[dict]:
     for line in p.stdout.splitlines():
         m = _INST.match(line)
         if m:
-            pkgs.append({"name": m.group(1), "from": m.group(2) or "", "to": m.group(3)})
+            origin = (m.group(4) or "").strip()
+            pkgs.append({"name": m.group(1), "from": m.group(2) or "", "to": m.group(3), "origin": origin,
+                         "security": "security" in origin.lower()})
     return pkgs
 
 
@@ -315,6 +358,23 @@ def _app_update(cfg: dict, log, step) -> dict:
     return res
 
 
+def _full_update(cfg: dict, log, step) -> dict:
+    """Mailfilter first (with its own backup and rollback), then the operating system.
+    A failing application update does not stop the OS updates; the run still counts as failed."""
+    app: dict
+    try:
+        app = _app_update(cfg, log, step)
+    except CtlError as e:
+        log(f"Application update failed: {e}")
+        app = {"ok": False, "message": f"Application update failed: {e}"}
+    os_res = _os_upgrade(cfg.get("os_mode", "upgrade"), cfg, log, step)
+    result = {**os_res, "app": app, "commits": app.get("commits", []),
+              "message": f"{app.get('message', '')}; {os_res['message']}"}
+    if app.get("ok") is False:
+        raise CtlError(result["message"])
+    return result
+
+
 def handle(job: jobs.Job) -> dict:
     p = job.params
     name = p.get("task")
@@ -326,6 +386,8 @@ def handle(job: jobs.Job) -> dict:
     try:
         if name == "app_update":
             result = _app_update(cfg, job.log, job.step)
+        elif name == "full_update":
+            result = _full_update(cfg, job.log, job.step)
         else:
             result = _os_upgrade("upgrade" if name == "os_update" else "dist-upgrade", cfg, job.log, job.step)
     except Exception as e:  # noqa: BLE001 - every failed run belongs in the history; run_job reports it
