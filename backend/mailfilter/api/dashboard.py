@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
-from sqlalchemy import and_, case, exists, func, literal, or_, select
+from sqlalchemy import and_, bindparam, case, exists, func, literal, literal_column, or_, select
 
 from ..deps import DB, CurrentUser
 from ..models import OutboundHold, TraceMessage, TraceRecipient
@@ -79,19 +79,47 @@ class DashboardOut(BaseModel):
     alerts: list[Alert]
 
 
+def _spam_rcpt():
+    # The values go into the SQL text, so the planner can always use the partial
+    # index trace_recipient_spam (also in a generic plan of a prepared statement).
+    return exists().where(
+        TraceRecipient.queue_id == TraceMessage.queue_id,
+        TraceRecipient.explain.in_(bindparam("spam_explain", SPAM_EXPLAIN, expanding=True, literal_execute=True)),
+    )
+
+
 def category():
     """One outcome per message, so the chart's segments add up to the total."""
-    spam_rcpt = exists().where(
-        TraceRecipient.queue_id == TraceMessage.queue_id, TraceRecipient.explain.in_(SPAM_EXPLAIN)
-    )
     return case(
         (TraceMessage.status == "delivered", literal("delivered")),
         (TraceMessage.status == "quarantined", literal("spam")),
-        (and_(TraceMessage.status == "rejected", or_(TraceMessage.spam_action == "reject", spam_rcpt)), literal("spam")),
+        (and_(TraceMessage.status == "rejected", or_(TraceMessage.spam_action == "reject", _spam_rcpt())), literal("spam")),
         (TraceMessage.status == "rejected", literal("refused")),
         (TraceMessage.status.in_(("deferred", "queued")), literal("delayed")),
         else_=literal("failed"),
     )
+
+
+def category_of(status: str | None) -> str:
+    """category() for a message that is not a spam rejection."""
+    if status == "delivered":
+        return "delivered"
+    if status == "quarantined":
+        return "spam"
+    if status == "rejected":
+        return "refused"
+    if status in ("deferred", "queued"):
+        return "delayed"
+    return "failed"
+
+
+def _tally():
+    """count(*) and how many of those are spam rejections. Aggregates group on the
+    status and count the spam rejections alongside, instead of grouping on the
+    CASE of category(): Postgres knows how many statuses there are, so it hashes a
+    handful of groups instead of sorting every row in the window."""
+    spam = and_(TraceMessage.status == "rejected", or_(TraceMessage.spam_action == "reject", _spam_rcpt()))
+    return func.count(), func.count().filter(spam)
 
 
 def _window(user, since: datetime, until: datetime, direction: str):
@@ -101,26 +129,30 @@ def _window(user, since: datetime, until: datetime, direction: str):
     return scope(stmt, user)
 
 
-def counts(db, user, since: datetime, until: datetime, direction: str) -> Counts:
-    sub = _window(user, since, until, direction).with_only_columns(
-        TraceMessage.direction.label("dir"), category().label("cat")
-    ).subquery()
-    c = Counts()
-    for d, cat, n in db.execute(select(sub.c.dir, sub.c.cat, func.count()).group_by(sub.c.dir, sub.c.cat)):
+def _add(c: Counts | Bucket, status: str | None, n: int, spam: int, direction: str | None = None) -> None:
+    """Add n messages with this status, of which spam were rejected as spam."""
+    for cat, k in (("spam", spam), (category_of(status), n - spam)):
+        setattr(c, cat, getattr(c, cat) + k)
+    if isinstance(c, Counts):
         c.total += n
-        setattr(c, cat, getattr(c, cat) + n)
-        if d == "inbound":
+        if direction == "inbound":
             c.inbound += n
-        elif d == "outbound":
+        elif direction == "outbound":
             c.outbound += n
+
+
+def counts(db, user, since: datetime, until: datetime, direction: str) -> Counts:
+    stmt = _window(user, since, until, direction).with_only_columns(
+        TraceMessage.direction, TraceMessage.status, *_tally()
+    ).group_by(TraceMessage.direction, TraceMessage.status)
+    c = Counts()
+    for d, st, n, spam in db.execute(stmt):
+        _add(c, st, n, spam, d)
     return c
 
 
-def series(db, user, since: datetime, until: datetime, direction: str, unit: str, tz: str) -> list[Bucket]:
-    local = func.timezone(tz, TraceMessage.first_seen)
-    bucket = func.date_trunc(unit, local)
-    sub = _window(user, since, until, direction).with_only_columns(bucket.label("b"), category().label("cat")).subquery()
-    rows = db.execute(select(sub.c.b, sub.c.cat, func.count()).group_by(sub.c.b, sub.c.cat)).all()
+def _buckets(since: datetime, until: datetime, unit: str, tz: str) -> dict[datetime, Bucket]:
+    """Empty chart buckets from since to until, keyed by local time without zone."""
     zone = ZoneInfo(tz)
     step = timedelta(hours=1) if unit == "hour" else timedelta(days=1)
     start = since.astimezone(zone).replace(minute=0, second=0, microsecond=0, tzinfo=None)
@@ -132,10 +164,26 @@ def series(db, user, since: datetime, until: datetime, direction: str, unit: str
     while t < end:
         buckets[t] = Bucket(t=t.replace(tzinfo=zone))
         t += step
-    for b, cat, n in rows:
+    return buckets
+
+
+def flow(db, user, now: datetime, span: timedelta, since: datetime, direction: str, unit: str, tz: str
+         ) -> tuple[Counts, Counts, list[Bucket]]:
+    """Counts of this period and the one before, plus the chart from since: one pass
+    over the trace (and one visible set for a customer) instead of three."""
+    recent = (TraceMessage.first_seen >= now - span).label("recent")
+    bucket = case((TraceMessage.first_seen >= since,
+                   func.date_trunc(unit, func.timezone(tz, TraceMessage.first_seen)))).label("b")
+    stmt = _window(user, now - 2 * span, now, direction).with_only_columns(
+        recent, bucket, TraceMessage.direction, TraceMessage.status, *_tally()
+    ).group_by(literal_column("recent"), literal_column("b"), TraceMessage.direction, TraceMessage.status)
+    cur, prev = Counts(), Counts()
+    buckets = _buckets(since, now, unit, tz)
+    for is_recent, b, d, st, n, spam in db.execute(stmt):
+        _add(cur if is_recent else prev, st, n, spam, d)
         if b in buckets:
-            setattr(buckets[b], cat, n)
-    return list(buckets.values())
+            _add(buckets[b], st, n, spam)
+    return cur, prev, list(buckets.values())
 
 
 def top_senders(db, user, since, until, direction, limit=8) -> list[Top]:
@@ -246,13 +294,14 @@ def dashboard(
             queue = summary()
         except (QueueError, ValueError):
             queue = None
+    cur, prev, chart = flow(db, user, now, span, since, direction, unit, tz)
     return DashboardOut(
         range=range_,
         timezone=tz,
         direction=direction,
-        now=counts(db, user, now - span, now, direction),
-        previous=counts(db, user, now - 2 * span, now - span, direction),
-        series=series(db, user, since, now, direction, unit, tz),
+        now=cur,
+        previous=prev,
+        series=chart,
         top_senders=top_senders(db, user, now - span, now, direction),
         top_domains=top_domains(db, user, now - span, now, direction),
         queue=queue,

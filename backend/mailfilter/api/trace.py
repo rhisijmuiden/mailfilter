@@ -7,9 +7,9 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import Select, and_, cast, exists, func, or_, select
+from sqlalchemy import Select, and_, cast, exists, func, or_, select, union
 from sqlalchemy.dialects.postgresql import TEXT
-from sqlalchemy.orm import defer
+from sqlalchemy.orm import aliased, defer
 
 from ..deps import DB, CurrentUser, visible_domains
 from .. import spamreport
@@ -112,19 +112,26 @@ def scope(stmt: Select, user: User) -> Select:
     """Customers only see messages to their own domains, and messages from their
     own domains that do not go to another domain on this Mailfilter. Anyone can
     put a customer's domain in the envelope sender, so a forged "from" alone must
-    not show (or let them release) mail meant for another customer."""
+    not show (or let them release) mail meant for another customer.
+
+    Written as one set of visible queue ids (both halves come straight from the
+    domain indexes on trace_recipient and trace_message) rather than EXISTS per
+    row: Postgres then semi-joins once instead of probing for every message in
+    the window, or hashing every recipient of every other customer."""
     domains = visible_domains(user)
     if domains is None:
         return stmt
     lowered = [d.lower() for d in domains]
     rcpt_domain = func.lower(func.split_part(TraceRecipient.address, "@", 2))
-    sender_domain = func.lower(func.split_part(TraceMessage.sender, "@", 2))
-    rcpt_match = exists().where(TraceRecipient.queue_id == TraceMessage.queue_id, rcpt_domain.in_(lowered))
-    to_other_customer = exists().where(
-        TraceRecipient.queue_id == TraceMessage.queue_id,
-        rcpt_domain.in_(select(func.lower(Domain.name)).where(func.lower(Domain.name).not_in(lowered)).scalar_subquery()),
-    )
-    return stmt.where(or_(rcpt_match, and_(sender_domain.in_(lowered), ~to_other_customer)))
+    sender = aliased(TraceMessage)
+    sender_domain = func.lower(func.split_part(sender.sender, "@", 2))
+    other_customers = select(func.lower(Domain.name)).where(func.lower(Domain.name).not_in(lowered))
+    to_own = select(TraceRecipient.queue_id).where(rcpt_domain.in_(lowered)).correlate(None)
+    from_own = select(sender.queue_id).where(
+        sender_domain.in_(lowered),
+        ~exists().where(TraceRecipient.queue_id == sender.queue_id, rcpt_domain.in_(other_customers.scalar_subquery())),
+    ).correlate(None)
+    return stmt.where(TraceMessage.queue_id.in_(union(to_own, from_own)))
 
 
 def _like(q: str) -> str:
@@ -206,7 +213,13 @@ def list_messages(
     if direction != "all":
         stmt = stmt.where(TraceMessage.direction == direction)
     total = db.execute(select(func.count()).select_from(stmt.order_by(None).subquery())).scalar_one()
-    rows = db.execute(stmt.order_by(TraceMessage.first_seen.desc(), TraceMessage.queue_id).limit(limit).offset(offset)).scalars().all()
+    # Pick the page's ids first (from the narrow first_seen index), then fetch only
+    # those rows: a customer's filter can only be checked on the ids, which would
+    # otherwise mean reading every wide row in the period.
+    order = (TraceMessage.first_seen.desc(), TraceMessage.queue_id)
+    page = stmt.with_only_columns(TraceMessage.queue_id).order_by(*order).limit(limit).offset(offset)
+    rows = db.execute(select(TraceMessage).options(*WITHOUT_SYMBOLS).where(TraceMessage.queue_id.in_(page))
+                      .order_by(*order)).scalars().all()
     return ListOut(items=[message_out(m, user) for m in rows], total=total, has_more=offset + len(rows) < total)
 
 
