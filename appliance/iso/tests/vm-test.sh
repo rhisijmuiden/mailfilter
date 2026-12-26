@@ -17,6 +17,23 @@ QPID=""
 cleanup() { [[ -n $QPID ]] && kill "$QPID" 2>/dev/null; rm -rf "$W"; }
 trap cleanup EXIT
 fail() { echo "FAIL ($FW): $*" >&2; for f in "$W"/*.log; do [[ -f $f ]] && { echo "--- $(basename "$f")"; tail -n 80 "$f"; }; done >&2; exit 1; }
+# diagnose MESSAGE: stop the VM and show the installed system's own logs from its disk.
+diagnose() {
+  echo "FAIL ($FW): $*" >&2
+  stop_vm
+  if command -v qemu-nbd >/dev/null && sudo -n modprobe nbd max_part=8 2>/dev/null; then
+    sudo -n qemu-nbd -c /dev/nbd0 "$W/disk.qcow2" && sleep 2
+    mkdir -p "$W/mnt"
+    if sudo -n mount -o ro /dev/nbd0p3 "$W/mnt"; then
+      { echo "--- mailfilter-install.log"; sudo -n tail -n 60 "$W/mnt/var/log/mailfilter-install.log"; } >&2
+      echo "--- journal (mailfilter-firstboot, mailfilter-web)" >&2
+      sudo -n journalctl -D "$W/mnt/var/log/journal" --no-pager -u mailfilter-firstboot -u mailfilter-web 2>&1 | tail -n 120 >&2 || true
+      sudo -n umount "$W/mnt"
+    fi
+    sudo -n qemu-nbd -d /dev/nbd0 >/dev/null
+  fi
+  fail "$*"
+}
 say() { printf '\n== %s (%s)\n' "$*" "$FW"; }
 
 ACCEL=(-machine q35 -cpu max)
@@ -88,10 +105,29 @@ for i in $(seq 180); do
   (( i % 12 == 0 )) && echo "  waiting for the setup wizard ($((i * 5))s)"
   sleep 5
 done
-[[ $up == 1 ]] || fail "the setup wizard did not answer on port 8080 within 15 minutes"
+[[ $up == 1 ]] || diagnose "the setup wizard did not answer on port 8080 within 15 minutes"
 echo "ok: setup wizard answers on port 8080"
-code=$(curl -s -o /dev/null -w '%{http_code}' "${J[@]}" -X POST "$S/api/auth/login" -d '{"email":"admin","password":"Mailfilter"}')
-[[ $code == 401 || $code == 403 ]] || fail "admin / Mailfilter gives HTTP $code: the ISO must start with a one-time password"
+# The console text, with the one-time password, is on the serial console too.
+pw=""
+for _ in $(seq 60); do
+  pw=$(tr -d '\r' <"$W/firstboot.log" | sed -n 's/^ *Password: *\([A-Za-z0-9-]\{8,\}\) *$/\1/p' | tail -1)
+  [[ -n $pw ]] && break
+  sleep 5
+done
+[[ -n $pw ]] || diagnose "the console does not show a one-time password"
+[[ $pw != Mailfilter ]] || diagnose "the console shows the template password admin / Mailfilter"
+echo "ok: console shows a one-time password"
+code=""
+for _ in $(seq 24); do
+  code=$(curl -s -o /dev/null -w '%{http_code}' "${J[@]}" -X POST "$S/api/auth/login" -d '{"email":"admin","password":"Mailfilter"}')
+  [[ $code == 5* || $code == 000 ]] || break
+  sleep 5
+done
+[[ $code == 401 || $code == 403 ]] || diagnose "admin / Mailfilter gives HTTP $code: the ISO must start with a one-time password"
 echo "ok: no fixed first password (HTTP $code)"
+code=$(curl -s -o "$W/login.json" -w '%{http_code}' -c "$W/cookies" "${J[@]}" -X POST "$S/api/auth/login" -d "{\"email\":\"admin\",\"password\":\"$pw\"}")
+[[ $code == 200 ]] || diagnose "login with the one-time password gives HTTP $code"
+grep -q '"setup_pending": *true' <<<"$(curl -sf -b "$W/cookies" "${J[@]}" "$S/api/system/info")" || diagnose "setup wizard is not pending"
+echo "ok: one-time password logs in, setup wizard pending"
 stop_vm
 echo "PASS ($FW)"

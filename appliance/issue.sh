@@ -55,3 +55,5 @@ sv() { sed -n "s/^$1=//p" "$ETC/mailfilter.env" 2>/dev/null | tail -1; }
 # agetty treats backslashes in /etc/issue as escapes; the text has none.
 cp /etc/motd.mailfilter.tmp /etc/issue
 mv /etc/motd.mailfilter.tmp /etc/motd
+# Logins already waiting on a console show the new text without pressing Enter.
+agetty --reload 2>/dev/null || true

@@ -416,6 +416,11 @@ EOF
   step 85 "$(t g_initrd)"
   # The image was built in a container: make the initramfs and boot menu for this machine.
   in_target update-initramfs -u -k all >>"$LOG" 2>&1
+  # The console text (setup address, one-time password) also on the first serial port, for
+  # servers managed over IPMI/iDRAC/iLO serial-over-LAN; the screen stays the main console.
+  if [[ -f $TARGET/etc/default/grub ]]; then
+    sed -i 's|^GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX="console=ttyS0,115200 console=tty0"|' "$TARGET/etc/default/grub"
+  fi
   in_target update-grub >>"$LOG" 2>&1
 
   step 96 "$(t g_done)"
